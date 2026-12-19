@@ -18,13 +18,19 @@ const GAME = {
   player: (x, y, dir, frame, st, sc) => { r(x - 4, y - 24 * sc, 8, 24 * sc, "#c8c8c8"); },   // pelattavan hahmon piirto
   playerId: "pelaaja", saveKey: "peli-save", endFormId: "",          // puhujatunnus, tallennusavain, loppulomakkeen id (testirajapinta)
   iqLabel: "IQ", iqMax: 0, enterFx: false,          // ruudun avaava siirtymä (fx.js): "iris", "fade", "box"
+  pixelStrict: false,   // true: varjot, hehkut ja huoneen nimi pikselitarkkoina paletin väreillä (docs/tyyli.md)
   text: { cannot: "Ei, se ei toimi noin.", generic: {}, unknown: "Hmm.", outside: { kaikki: ["..."] }, back: "" },
 };
 const cv = document.getElementById("c"), main = cv.getContext("2d");
 // Tuplatarkkuus: maailma on yhä 320 x 136 (kentät, pulmat, kävelyalueet), mutta kangas
 // on 640 x 272. Taustat skaalautuvat terävinä 2x, hahmojen päät piirretään puoleen kokoon
 // omalla tarkkuudellaan (faces.js) -- tarkat hahmot vanhan maailman päällä.
-const PXS = cv.width / 320; main.setTransform(PXS, 0, 0, PXS, 0, 0); main.imageSmoothingEnabled = false;
+// Kankaan tarkkuus: kerroin 2 (640 x 272) tai suurempi (?hd=4 tai <canvas data-scale="4">, 1280 x 544). Maailman
+// koordinaatit eivät muutu; taustat suurennetaan pikselöityinä, SVGA-objektit (hd.js) ja kasvot hyötyvät tarkkuudesta.
+const PXS = Math.max(1, Math.min(6, Number(new URLSearchParams(location.search).get("hd")) || Number(cv.dataset.scale) || 2));
+cv.width = 320 * PXS; cv.height = 136 * PXS;
+const FACE_PX = 2;   // kasvokuvat on mitoitettu 2x-tarkkuudelle (faces.js); koko maailmassa pysyy samana
+main.setTransform(PXS, 0, 0, PXS, 0, 0); main.imageSmoothingEnabled = false;
 let g = main;                         // piirtokohde: pääcanvas tai taustan välimuisti
 const $say = document.getElementById("say"), $sent = document.getElementById("sentence");
 const $verbs = document.getElementById("verbs"), $inv = document.getElementById("inv"), $dlg = document.getElementById("dialog");
@@ -96,7 +102,7 @@ function loadGame() { const d = readSave(); if (!d?.data) return say("Tallennust
 // ---------------------------------------------------------------- silmukka
 let last = performance.now(), title = true, drawTitleFn = null;
 function frame(t) {
-  const dt = Math.min(t - last, 50) / 1000; last = t;
+  const dt = Math.min(t - last, 50) / 1000; last = t; HD_BOXES.length = 0;
   if (title) { drawTitleFn?.(t); return requestAnimationFrame(frame); }
   if (overlay) { fxBegin(t); overlay(t); fxEnd(t); return requestAnimationFrame(frame); }
   camStep(dt); fxBegin(t);
@@ -122,8 +128,9 @@ function frame(t) {
   if (s.post) s.post(t);
   g.restore(); streamDraw(t);
   outFrame(t, dt);
+  if (GAME.pixelStrict) { r(0, 0, text3w(s.title) + 6, 9, pal("muste", 0)); text3(s.title, 3, 2, pal("kivi", 4)); } else {   // tiukka pikselitila: nimi kylttifontilla
   g.font = "10px VT323, monospace"; g.textAlign = "left";        // ennen mittausta: edellinen piirto voi jättää keskityksen (nimen alku katosi)
-  g.fillStyle = "rgba(0,0,0,.55)"; g.fillRect(0, 0, g.measureText(s.title).width + 8, 11); g.fillStyle = "#a8a8a8"; g.fillText(s.title, 4, 8);
+  g.fillStyle = "rgba(0,0,0,.55)"; g.fillRect(0, 0, g.measureText(s.title).width + 8, 11); g.fillStyle = "#a8a8a8"; g.fillText(s.title, 4, 8); HD_BOXES.push([0, 0, g.measureText(s.title).width + 8, 11]); }
   fxEnd(t);
   requestAnimationFrame(frame);
 }

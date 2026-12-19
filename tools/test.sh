@@ -14,7 +14,7 @@ run "$here/check.sh" "$root"
 if [[ $fast -eq 0 ]]; then
   for d in "$root"/*/; do p="$(basename "$d")"; [[ -f "$d/files.js" ]] || continue
     [[ -f "$d/ratkaisu.json" ]] && run node "$here/play.mjs" "$p" "$d/ratkaisu.json" "$root"
-    [[ -f "$d/kuvat.json" ]] && { run node "$here/shots.mjs" "$p" "$root"; run node "$here/perf.mjs" "$p" "$root"; }
+    [[ -f "$d/kuvat.json" ]] && { run node "$here/shots.mjs" "$p" "$root"; run node "$here/perf.mjs" "$p" "$root"; run node "$here/art.mjs" "$p" "$root"; }
   done
 fi
 [[ $fail -eq 0 ]] && echo "test: OK" || { echo "test: VIRHEITÄ"; exit 1; }

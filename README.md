@@ -22,6 +22,8 @@ tools/test.sh --nopea           # vain staattinen tarkistus ja yksikkötestit, i
 | `node tools/play.mjs <peli>` | läpipeluu `<peli>/ratkaisu.json`:lla päätteettömässä Chromessa | `OK demo 20 askelta 6.4 s` tai ensimmäinen kaatuva askel |
 | `node tools/shots.mjs <peli> [--hyvaksy]` | kuvavertailu `<peli>/kuvat.json`:n näkymille | `OK demo 5 näkymää` tai poikkeavat, kuvat `out/` |
 | `node tools/perf.mjs <peli>` | piirtoaika 4x hidastetulla prosessorilla | `OK demo p95 max ... ms` |
+| `node tools/art.mjs <peli>` | pikselikoko, paletti (`GAME.palette`), klikattavien kohteiden luettavuus | `OK demo ...: luettavuus OK` |
+| `node tools/sprites.mjs <peli>` | sprite-arkki yhteen kuvaan | polku `out/<peli>/spritet.png` |
 
 Vaatii vain Noden (18+) ja Chromen (`CHROME`-ympäristömuuttuja, jos ei oletuspolussa). Ei npm-riippuvuuksia.
 
@@ -41,6 +43,9 @@ Toisessa repossa: `tools/test.sh <juuri>` ja `node tools/flags.mjs <peli> <juuri
 | Alue | Tiedosto | Funktiot |
 | --- | --- | --- |
 | Tila, huoneet, tallennus | `engine/core.js` | `defineRoom` (myös `variant`), `give(k, { once })`, `take`, `has`, `saveGame`, `autosave`, `readSave`, `writeCarry` / `readCarry`, `pushOverlay` / `popOverlay`, `defineStrip`, `startEngine` |
+| Paletti | `engine/palette.js` | `PAL` (VGA-sävyportaat materiaaleittain), `pal`, `shade`, `nearestPal`, `definePalette` |
+| SVGA-objektit | `engine/hd.js` | `hd(x, y, w, h, draw)`, `hdImage(key, w, h, draw)`, `drawHd`; kankaan tarkkuus `?hd=4` tai `data-scale` |
+| Spritet | `engine/sprite.js` | `defineSprite` (merkkiruudukot), `drawSprite` (ruutu, peilaus, värinvaihto, ääriviiva, hd), `animFrame` |
 | Piirto | `engine/gfx.js` | `r`, `px`, `vgrad`, `dither`, `paintBg`, `parallax`, `text3` / `text3c` (3x5-kylttifontti), `throughWord` (sanamaski) |
 | Liikkuvat hahmot | `engine/actors.js` | hahmon `path`, `speed`, `loop`, `wait`; `actorStop`, `actorResume`, `walkActor`; spotin `follow` |
 | Puhe ja skriptit | `engine/talk.js` | `say`, `script`, `choose`, `dialog`, `definePoints`, `iq`, `defineHints` |
@@ -55,4 +60,4 @@ Toisessa repossa: `tools/test.sh <juuri>` ja `node tools/flags.mjs <peli> <juuri
 | Testaus | `engine/dev.js` | `?testi`: `window.engine` (katso, tee, valitse, vihje); `defineStart`, `definePreview` |
 
 Demo (`demo/`) käyttää kaikkia yllä olevia: huonevariantti, liikkuva hahmo, puhelu, ottelu, striimi, kartta,
-tavoitteet ja tilamusiikki.
+tavoitteet, tilamusiikki, spritet, paletti ja yksi SVGA-objekti (juliste). Tyyli: `docs/tyyli.md`.

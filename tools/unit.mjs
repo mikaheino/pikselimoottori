@@ -55,6 +55,12 @@ test("calDates: koko päivä ja kellonaika UTC:nä", () => {
   eq(E('calDates({ start: "2027-12-11T18:00:00+02:00", end: "2027-12-11T23:00:00+02:00" })'), ["20271211T160000Z", "20271211T210000Z"]); });
 test("roomTheme: taulukko ja funktio", () => { E('GAME.roomMusic = { t: "a" }; st.scene = "t";'); eq(E("roomTheme()"), "a"); E('GAME.roomMusic = (s, f) => (f.yo ? "y" : "p"); st.flags.yo = 1;'); eq(E("roomTheme()"), "y"); });
 
+test("pal ja shade: portaan rajat", () => { eq(E('pal("iho", 0)'), E("PAL.iho[0]")); eq(E('pal("iho", 99)'), E("PAL.iho.at(-1)")); eq(E('shade("kivi", 1, -5)'), E("PAL.kivi[0]")); });
+test("nearestPal: lähin paletin väri", () => { eq(E('nearestPal("#fcfcfc")'), "#fcfcfc"); ok(E('PAL_SET.has(nearestPal("#123456"))'), "ei paletissa"); });
+test("defineSprite: mitat, ankkuri ja animFrame", () => {
+  E('defineSprite("t", { pal: { a: "#ff0000" }, frames: [["a.a", ".a."], [".a.", "a.a"]] })');
+  eq(E('[SPRITES.t.w, SPRITES.t.h, SPRITES.t.anchor]'), [3, 2, [1, 2]]); eq(E("animFrame(0, 6, 2)"), 0); eq(E("animFrame(170, 6, 2)"), 1); });
+test("kankaan tarkkuus: oletus 2x ja kasvojen mitoitus", () => { eq(E("PXS"), 2); eq(E("FACE_PX"), 2); });
 const fails = [];
 for (const [n, f] of tests) { try { await f(); } catch (e) { fails.push(`${n}: ${e.message}`); } }
 console.log(fails.length ? `FAIL ${fails.length}/${tests.length}: ${fails.join(" | ")}` : `OK ${tests.length} testiä`);

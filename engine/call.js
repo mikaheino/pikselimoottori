@@ -12,8 +12,8 @@ function callPanel(P, dx, side, t, ringing) {
   g.save(); g.beginPath(); g.rect(X, y, w, h); g.clip();
   if (side.bg) side.bg(X, y, w, h, t); else vgrad(X, y, w, h, ["#1c1c3c", "#2c2c5c", "#3c3c7c"]);
   if (side.face) { const img = faceImg(side.face, "portrait", { talk: speaking === side.id && Math.floor(t / 110) % 2 === 1 });
-    const bob = ringing ? Math.round(Math.sin(t / 50)) : 0, k = Math.min(1, (h - 6) / (img.height / PXS));
-    g.imageSmoothingEnabled = false; g.drawImage(img, X + w / 2 - img.width / PXS * k / 2, y + h - img.height / PXS * k + bob, img.width / PXS * k, img.height / PXS * k); }
+    const bob = ringing ? Math.round(Math.sin(t / 50)) : 0, k = Math.min(1, (h - 6) / (img.height / FACE_PX));
+    g.imageSmoothingEnabled = false; g.drawImage(img, X + w / 2 - img.width / FACE_PX * k / 2, y + h - img.height / FACE_PX * k + bob, img.width / FACE_PX * k, img.height / FACE_PX * k); }
   g.restore();
   g.strokeStyle = "#0c0a10"; g.lineWidth = 3; g.strokeRect(X - 1, y - 1, w + 2, h + 2);
   g.strokeStyle = side.color ?? "#fcf0c8"; g.lineWidth = 1; g.strokeRect(X + .5, y + .5, w - 1, h - 1);

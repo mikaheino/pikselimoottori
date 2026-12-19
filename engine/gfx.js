@@ -19,8 +19,19 @@ let seed = 1; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 21474836
 function noise(x, y, w, h, base, cols, p) { r(x, y, w, h, base); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (rnd() < p) px(x + i, y + j, cols[(rnd() * cols.length) | 0]); }
 function disc(cx, cy, rad, c, edge) { for (let j = -rad; j <= rad; j++) for (let i = -rad; i <= rad; i++) { const d = i * i + j * j; if (d <= rad * rad) px(cx + i, cy + j, edge && d > (rad - 1) * (rad - 1) ? edge : c); } }
 function tri(x, y, w, h, c) { for (let j = 0; j < h; j++) { const ww = Math.round(w * (j + 1) / h); r(x + (w - ww) / 2, y + j, ww, 1, c); } }
-function shadow(x, y, w) { g.fillStyle = "rgba(0,0,0,.35)"; g.beginPath(); g.ellipse(x, y, w, 2, 0, 0, 7); g.fill(); }
-function glow(x, y, rad, rgb, a) { const gr = g.createRadialGradient(x, y, 0, x, y, rad); gr.addColorStop(0, `rgba(${rgb},${a})`); gr.addColorStop(1, `rgba(${rgb},0)`); g.globalCompositeOperation = "lighter"; g.fillStyle = gr; g.fillRect(x - rad, y - rad, rad * 2, rad * 2); g.globalCompositeOperation = "source-over"; }
+// Maavarjo: oletuksena pehmeä ellipsi; GAME.pixelStrict: ditheröity ellipsi paletin tummimmalla sävyllä (ei läpinäkyvyyttä, pikselit pysyvät ruudukossa).
+function shadow(x, y, w) { if (!GAME.pixelStrict) { g.fillStyle = "rgba(0,0,0,.35)"; g.beginPath(); g.ellipse(x, y, w, 2, 0, 0, 7); g.fill(); return; }   // oletus: pehmeä kuten osassa 1
+  x = Math.round(x); y = Math.round(y); w = Math.max(2, Math.round(w)); const c = pal("muste", 0);
+  for (let j = -1; j <= 1; j++) for (let i = -w; i <= w; i++) { const d = (i / w) ** 2 + (j / 1.6) ** 2; if (d <= 1 && bay(x + i, y + j) < .62 - d * .3) px(x + i, y + j, c); } }
+// Hehku: oletuksena pehmeä; GAME.pixelStrict: ditheröidyt renkaat lähimmällä paletin värillä (rgb "r,g,b"), tiheys laskee reunaa kohti.
+function glow(x, y, rad, rgb, a) {
+  if (!GAME.pixelStrict) return glowSoft(x, y, rad, rgb, a);   // oletus: pehmeä hehku kuten osassa 1
+  const [R, G, B] = rgb.split(",").map((v) => Math.round(+v)), c = nearestPal("#" + [R, G, B].map((v) => v.toString(16).padStart(2, "0")).join(""));
+  x = Math.round(x); y = Math.round(y); rad = Math.round(rad);
+  for (let j = -rad; j <= rad; j++) for (let i = -rad; i <= rad; i++) { const d = Math.hypot(i, j) / rad; if (d < 1 && bay(x + i, y + j) < a * (1 - d) * 1.4) px(x + i, y + j, c); }
+}
+// Pehmeä hehku (oletus): additiivinen liukuväri.
+function glowSoft(x, y, rad, rgb, a) { const gr = g.createRadialGradient(x, y, 0, x, y, rad); gr.addColorStop(0, `rgba(${rgb},${a})`); gr.addColorStop(1, `rgba(${rgb},0)`); g.globalCompositeOperation = "lighter"; g.fillStyle = gr; g.fillRect(x - rad, y - rad, rad * 2, rad * 2); g.globalCompositeOperation = "source-over"; }
 const bgCache = {};
 // Parallaksi: kerrokset liikkuvat kameran mukana eri nopeuksilla.
 // f = 0 taivas pysyy paikallaan, f = 1 kulkee maailman mukana, f > 1 etualan siluetit ohittavat
@@ -51,8 +62,21 @@ function starfield(n, maxY, s0) { seed = s0; const out = []; for (let i = 0; i <
 // Staattinen osa piirretään kerran välimuistiin (paintBg); tilasta riippuvat esineet ovat propseja.
 
 // Täytetty monikulmio (perspektiivitasot: seinät, lattiat, tiskit).
-function fillPoly(pts, c) { g.fillStyle = c; g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.fill(); }
-function lineC(x0, y0, x1, y1, c, w = 1) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(x0 + .5, y0 + .5); g.lineTo(x1 + .5, y1 + .5); g.stroke(); }
+// Täytetty monikulmio rivi kerrallaan kokonaisin pikselein (ei reunapehmennystä).
+function fillPoly(pts, c) {
+  const ys = pts.map((p) => p[1]), y0 = Math.ceil(Math.min(...ys) - .5), y1 = Math.floor(Math.max(...ys) - .5); g.fillStyle = c;
+  for (let y = y0; y <= y1; y++) { const cy = y + .5, xs = [];
+    for (let i = 0; i < pts.length; i++) { const [ax, ay] = pts[i], [bx, by] = pts[(i + 1) % pts.length];
+      if ((ay <= cy && by > cy) || (by <= cy && ay > cy)) xs.push(ax + (cy - ay) / (by - ay) * (bx - ax)); }
+    xs.sort((p, q) => p - q);
+    for (let k = 0; k + 1 < xs.length; k += 2) { const a0 = Math.round(xs[k]), a1 = Math.round(xs[k + 1]); if (a1 > a0) g.fillRect(a0, y, a1 - a0, 1); } }
+}
+// Viiva kokonaisin pikselein (Bresenham); w = paksuus pikseleinä.
+function lineC(x0, y0, x1, y1, c, w = 1) {
+  x0 = Math.round(x0); y0 = Math.round(y0); x1 = Math.round(x1); y1 = Math.round(y1); g.fillStyle = c; const o = Math.floor((w - 1) / 2);
+  const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1; let e = dx + dy;
+  for (let n = 0; n < 2000; n++) { g.fillRect(x0 - o, y0 - o, w, w); if (x0 === x1 && y0 === y1) break; const e2 = 2 * e; if (e2 >= dy) { e += dy; x0 += sx; } if (e2 <= dx) { e += dx; y0 += sy; } }
+}
 const lerp = (a, b, k) => a + (b - a) * k;
 
 // =============================================================== KYLTTIFONTTI

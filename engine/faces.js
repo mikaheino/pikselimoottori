@@ -94,8 +94,9 @@ function head(name, x, y, t, { talking = false, moving = false, dir = 1, size = 
   const bob = moving ? Math.round(Math.sin(t / 95) * 1) : talking ? Math.round(Math.sin(t / 140) * .6) : 0;
   const sway = moving ? Math.round(Math.sin(t / 190)) : 0;
   g.save(); g.imageSmoothingEnabled = false; g.translate(Math.round(x) + sway, Math.round(y) + bob); if (dir < 0) g.scale(-1, 1);
-  const k = size === "world" ? 1 / PXS : 1;   // tuplatarkka pää maailman pikseleissä
+  const k = size === "world" ? 1 / FACE_PX : 1;   // tuplatarkka pää maailman pikseleissä
   g.drawImage(img, -img.width * k / 2, -img.height * k + 2, img.width * k, img.height * k); g.restore();
+  if (k < 1) HD_BOXES.push([x - img.width * k / 2 - 2, y - img.height * k, img.width * k + 4, img.height * k + 4]);   // tarkka kerros (tools/art.mjs)
 }
 function person(name, x, y, t, { moving = false, dir = 1, talking = false, sc = 1 } = {}) {
   const O = OUTFITS[name], f = moving ? Math.floor(t / 120) % 4 : 0, l1 = f === 1 ? 2 : f === 3 ? -1 : 0, l2 = -l1;
@@ -167,7 +168,8 @@ function npc(v, x, y, t, { moving = false, dir = 1, talking = false, sc = 1, bac
   const hs = hsc ?? Math.pow(sc, .6), blink = !back && (t + v * 977) % 4100 < 130, talk = talking && Math.floor(t / 110) % 2 === 1;
   const img = NPC_STYLE === 2 ? faceImg(`npc2_${v % NPCS.length}`, "world", back ? { back: true } : { talk, blink }) : npcHead(v, { talk, blink, back }), bob = moving ? Math.round(Math.sin(t / 95)) : Math.round(Math.sin(t / 700 + v) * .5);
   g.save(); g.imageSmoothingEnabled = false; g.translate(Math.round(x), Math.round(y - 21 * sc) + bob); g.scale(hs * (dir < 0 ? -1 : 1), hs);
-  g.drawImage(img, -img.width / PXS / 2, -img.height / PXS + 2, img.width / PXS, img.height / PXS); g.restore();
+  g.drawImage(img, -img.width / FACE_PX / 2, -img.height / FACE_PX + 2, img.width / FACE_PX, img.height / FACE_PX); g.restore();
+  HD_BOXES.push([x - img.width / FACE_PX, y - 21 * sc - img.height / FACE_PX - 2, img.width / FACE_PX * 2, img.height / FACE_PX + 6]);
 }
 
 // --- sivuhahmojen tyyliehdotus 2 -----------------------------------
