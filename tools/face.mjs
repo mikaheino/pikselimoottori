@@ -14,6 +14,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve, relative } from "node:path";
 import { open } from "./cdp.mjs";
+import { cutout } from "./cutout.mjs";
 const cfgPath = resolve(process.argv[2] ?? ""), sheet = process.argv.includes("--arkki");
 const C = JSON.parse(readFileSync(cfgPath, "utf8")), here = dirname(cfgPath), imgDir = resolve(here, C.kuvat ?? ".");
 const sizes = C.koot ?? { world: [40, 50], portrait: [64, 80] }, colors = C.varit ?? 14;
@@ -27,7 +28,7 @@ for (const [id, moods] of Object.entries(C.henkilot ?? {})) {
   for (const [mood, file] of ordered) {
     if (mood.startsWith("_") || !file) continue;
     try {
-      const r = await P.ev(`faceOne(${JSON.stringify(file)}, ${JSON.stringify(sizes)}, ${colors}, ${JSON.stringify(moods._oikaisu?.[mood] ?? null)}, ${JSON.stringify(target)}, ${Number(C.taustaero ?? 110)}, ${JSON.stringify((moods._taustavari ?? []).includes(mood))})`);
+      const r = await P.ev(`faceOne(${JSON.stringify(file)}, ${JSON.stringify(sizes)}, ${colors}, ${JSON.stringify(moods._oikaisu?.[mood] ?? null)}, ${JSON.stringify(target)}, ${Number(C.taustaero ?? 110)}, ${JSON.stringify((moods._taustavari ?? []).includes(mood))}, ${JSON.stringify(cutout(imgDir, file, resolve(here, "esikatselu")))})`);
       if (r.err) { bad.push(`${mood} (${r.err})`); continue; }
       if (mood === "neutraali") target = r.skin;
       DATA[mood === "neutraali" ? id : `${id}:${mood}`] = r.face; ok.push(r.size < 120 ? `${mood}(pieni ${r.size}px)` : mood);

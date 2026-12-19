@@ -1,7 +1,8 @@
 // Kasvoputken selainpuoli (tools/face.mjs ja tools/picker.mjs): window.faceOne(src, sizes, colors, oikaisu, ihokohde, taustaero, taustavari).
 // Ajetaan päätteettömässä Chromessa, jossa FaceDetector on käytössä (--enable-experimental-web-platform-features).
-window.faceOne = async (src, sizes, colors, adj, skinTarget, C_TOL, useBg) => {
-  const im = new Image(); im.src = "/" + encodeURIComponent(src).replace(/%2F/g, "/"); await im.decode();
+window.faceOne = async (src, sizes, colors, adj, skinTarget, C_TOL, useBg, cut = null) => {   // cut = irrotettu PNG (tools/cutout.mjs)
+  const url = (p) => "/" + encodeURIComponent(p).replace(/%2F/g, "/");
+  const im = new Image(); im.src = url(cut ?? src); await im.decode();   // irrotettu kuva: sama koko ja paikka, tausta läpinäkyvä
   const faces = await new FaceDetector({ fastMode: false, maxDetectedFaces: 5 }).detect(im);
   if (!faces.length) return { err: "ei kasvoja" };
   const F = faces.sort((a, b) => b.boundingBox.width * b.boundingBox.height - a.boundingBox.width * a.boundingBox.height)[0];
@@ -43,6 +44,7 @@ window.faceOne = async (src, sizes, colors, adj, skinTarget, C_TOL, useBg) => {
     const bald = topN > 10 && topSkin / topN > .55;
     const isHair = (i) => !bald && !isBg(i) && d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11 < 62;
     for (let i = 0; i < w * h; i++) d[i * 4 + 3] = d[i * 4 + 3] > 140 ? 255 : 0;   // jyrkkä reuna: pehmeä reuna esti poiston etenemisen
+    if (!cut) {   // väreihin perustuva taustan poisto vain, jos irrotusta ei ole (muu kuin macOS)
     const seen = new Uint8Array(w * h), q = [];
     for (let i = 0; i < w * h; i++) { const xx = i % w, yy = (i / w) | 0, a = d[i * 4 + 3];
       if (a < 30) continue; const out = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([u, v]) => { const X = xx + u, Y = yy + v; return X < 0 || Y < 0 || X >= w || Y >= h || d[(Y * w + X) * 4 + 3] < 30; });
@@ -79,6 +81,7 @@ window.faceOne = async (src, sizes, colors, adj, skinTarget, C_TOL, useBg) => {
     for (let yy = 0; yy < Math.round(h * .55); yy++) { let l = -1, r2 = -1; for (let xx = 0; xx < w; xx++) if (op(yy * w + xx)) { if (l < 0) l = xx; r2 = xx; }
       if (l >= 0) for (let xx = l; xx <= r2; xx++) { const i = yy * w + xx; if (mask0[i]) d[i * 4 + 3] = 255; } }
     for (let pass = 0; pass < 2; pass++) { const kill = []; for (let i = 0; i < w * h; i++) if (op(i) && N4(i).filter(op).length < 2) kill.push(i); kill.forEach((i) => (d[i * 4 + 3] = 0)); }
+    }
     // Ihonsävyn sovitus saman henkilön neutraaliin kuvaan (eri valaistus eri kuvissa).
     const sk = [0, 0, 0]; let sn = 0;
     for (let i = 0; i < w * h; i++) { const xx = i % w, yy = (i / w) | 0; if (d[i * 4 + 3] > 140 && isSkin(i * 4) && Math.abs(xx - w / 2) < w * .25 && yy > h * .35 && yy < h * .7) { sk[0] += d[i * 4]; sk[1] += d[i * 4 + 1]; sk[2] += d[i * 4 + 2]; sn++; } }

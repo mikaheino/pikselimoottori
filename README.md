@@ -24,7 +24,7 @@ tools/test.sh --nopea           # vain staattinen tarkistus ja yksikkötestit, i
 | `node tools/perf.mjs <peli>` | piirtoaika 4x hidastetulla prosessorilla | `OK demo p95 max ... ms` |
 | `node tools/art.mjs <peli>` | pikselikoko, paletti (`GAME.palette`), klikattavien kohteiden luettavuus | `OK demo ...: luettavuus OK` |
 | `node tools/sprites.mjs <peli>` | sprite-arkki yhteen kuvaan | polku `out/<peli>/spritet.png` |
-| `node tools/face.mjs <asetukset.json> [--arkki]` | valokuvista pikselipäät ja ilmeet: tunnistus, kohdistus silmien mukaan, tausta pois, ihonsävyn sovitus, paletti | rivi per henkilö, `kasvot.js` ja arkki |
+| `node tools/face.mjs <asetukset.json> [--arkki]` | valokuvista pikselipäät ja ilmeet: kohteen irrotus taustasta (macOS Vision, `tools/cutout.swift`; muualla väreihin perustuva varatapa), tunnistus, kohdistus silmien mukaan, ihonsävyn sovitus, paletti | rivi per henkilö, `kasvot.js` ja arkki |
 
 Vaatii vain Noden (18+) ja Chromen (`CHROME`-ympäristömuuttuja, jos ei oletuspolussa). Ei npm-riippuvuuksia.
 

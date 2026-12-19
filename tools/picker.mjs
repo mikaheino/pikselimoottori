@@ -12,6 +12,7 @@ import { dirname, resolve, join, extname, basename } from "node:path";
 import { createHash } from "node:crypto";
 import { spawn } from "node:child_process";
 import { open } from "./cdp.mjs";
+import { cutout } from "./cutout.mjs";
 const cfgPath = resolve(process.argv[2] ?? ""), PORT = Number(process.argv[3] ?? 3040);
 const here = dirname(cfgPath), readCfg = () => JSON.parse(readFileSync(cfgPath, "utf8"));
 const imgDir = resolve(here, readCfg().kuvat ?? "."), cacheDir = join(here, "esikatselu"); mkdirSync(cacheDir, { recursive: true });
@@ -40,7 +41,7 @@ function preview(f, tv) {
   if (existsSync(p)) return Promise.resolve(JSON.parse(readFileSync(p, "utf8")));
   return (chain = chain.then(async () => {
     if (existsSync(p)) return JSON.parse(readFileSync(p, "utf8"));
-    let r; try { r = await P.ev(`faceOne(${JSON.stringify(f)}, { portrait: [64, 80] }, ${readCfg().varit ?? 14}, null, null, ${Number(readCfg().taustaero ?? 110)}, ${tv})`); }
+    let r; try { r = await P.ev(`faceOne(${JSON.stringify(f)}, { portrait: [64, 80] }, ${readCfg().varit ?? 14}, null, null, ${Number(readCfg().taustaero ?? 110)}, ${tv}, ${JSON.stringify(cutout(imgDir, f, cacheDir))})`); }
     catch (e) { r = { err: e.message.split("\n")[0].slice(0, 80) }; }
     const v = r.err ? { err: r.err } : { face: r.face.portrait, size: r.size }; writeFileSync(p, JSON.stringify(v)); return v;
   }));
