@@ -48,7 +48,7 @@ function parallax(layers, cam, t, worldW = W) {
 }
 // Ajelehtiva kerros: kuvio maalataan kerran kahden ruudun levyiseksi ja kierrätetään vaakaan
 // nopeudella speed (px/s). Pilvikerrokset eri nopeuksilla antavat syvyyden paikallaankin.
-function drift(name, speed, paint, t) { const c = paintLayer(name, W * 2, paint), ox = -Math.round((t / 1000 * speed) % (W * 2)); g.drawImage(c, ox, 0); g.drawImage(c, ox + W * 2, 0); }
+function drift(name, speed, paint, t) { const c = paintLayer(name, W * 2, paint), n = W * 2, ox = -Math.round((((t / 1000 * speed) % n) + n) % n);   // negatiivinen nopeus: vastakkaiseen suuntaan ilman aukkoa g.drawImage(c, ox, 0); g.drawImage(c, ox + W * 2, 0); }
 // Pallopilvien nauha ajelehtivaan kerrokseen: [x, y, leveys] annetulla värillä, toistettuna
 // ruudun välein, jotta kahden ruudun kierto on saumaton.
 function puffBand(clouds, c, hi) { for (const [x0, y, w] of clouds) for (const x of [x0, x0 + W]) { const n = Math.max(2, Math.round(w / 9));

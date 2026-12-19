@@ -45,6 +45,9 @@ test("follow-alue pienenee syvyydessä, pikamatka näyttää vain käydyt", () =
 test("playerOf: pelaaja skaalautuu syvyyskertoimella", () => {
   eq(E(`(() => { defineCharacter("ut", { face: "x" }); const m = [], G = g; g = new Proxy({}, { get: (o, k) => k === "scale" ? (a) => m.push(a) : () => {}, set: () => true });
     try { playerOf("ut")(100, 120, 1, 0, null, 0.4, true); } catch {} g = G; return m.includes(0.4); })()`), true, "sc ei käytössä"); });
+test("drift: negatiivinen nopeus ei jätä aukkoa", () => {
+  eq(E(`(() => { const xs = [], G = g; g = new Proxy({}, { get: (o, k) => k === "drawImage" ? (c, x) => xs.push(x) : () => {}, set: () => true });
+    try { drift("ut_d", -7, () => {}, 5000); } finally { g = G; } return xs[0] <= 0 && xs[0] > -W * 2 && xs[1] === xs[0] + W * 2; })()`), true); });
 test("roomVariant: huoneen variantti", () => { E(`ROOMS.v = { variant: () => st.flags.yo ? "yo" : "paiva", spots: [] }; st.flags.yo = true;`); eq(E('roomVariant("v")'), "yo"); eq(E('roomVariant("t")'), ""); });
 test("give once: nouto vain kerran", () => {
   E(`ITEMS.k = { name: "kolikko" }; st.inv = []; give("k", { once: "k1" }); take("k"); give("k", { once: "k1" });`);
