@@ -3,7 +3,9 @@
 // Käyttö: node tools/face.mjs <asetukset.json> [--arkki]
 // Asetukset (pidä kuvien kanssa repon ulkopuolella; kuvia ei kopioida minnekään):
 //   { "kuvat": "kansio", "ulos": "polku/kasvot.js", "koot": { "world": [40, 50], "portrait": [64, 80] }, "varit": 14,
-//     "henkilot": { "id": { "neutraali": "tiedosto.jpg", "iloinen": "...", ... , "_oikaisu": { "ilme": [dx, dy, zoom] } } } }
+//     "taustaero": 110 (taustan poiston värisieto), "henkilot": ... "_taustavari": ["ilme"] poistaa kuvan oman
+//     taustavärin myös ihon näköisistä pikseleistä (vaaleanpunainen tai beige tausta); vain niille kuville, joita se auttaa.
+//     { "id": { "neutraali": "tiedosto.jpg", "iloinen": "...", ... , "_oikaisu": { "ilme": [dx, dy, zoom] } } } }
 // Vaiheet päätteettömässä Chromessa (ei asennuksia): kasvojen tunnistus (FaceDetector, macOS Vision), kohdistus
 // silmien mukaan (sama koko ja paikka joka ilmeessä), pään rajaus soikiolla, pienennys, väripaletin rajaus (k-means)
 // ja silmien ja suun kohdat räpsäystä ja puhetta varten. Avaimet: "id" (neutraali) ja "id:ilme".
@@ -17,7 +19,7 @@ const C = JSON.parse(readFileSync(cfgPath, "utf8")), here = dirname(cfgPath), im
 const sizes = C.koot ?? { world: [40, 50], portrait: [64, 80] }, colors = C.varit ?? 14;
 const P = await open("kasvot", { root: imgDir, page: "__tyhja", args: ["--enable-experimental-web-platform-features"] });
 const lib = `
-window.faceOne = async (src, sizes, colors, adj, skinTarget) => {
+window.faceOne = async (src, sizes, colors, adj, skinTarget, C_TOL, useBg) => {
   const im = new Image(); im.src = "/" + encodeURIComponent(src).replace(/%2F/g, "/"); await im.decode();
   const faces = await new FaceDetector({ fastMode: false, maxDetectedFaces: 5 }).detect(im);
   if (!faces.length) return { err: "ei kasvoja" };
@@ -40,21 +42,42 @@ window.faceOne = async (src, sizes, colors, adj, skinTarget) => {
     const m = document.createElement("canvas"); m.width = c.width; m.height = c.height; const mx = m.getContext("2d");
     mx.fillStyle = "#000"; mx.beginPath(); mx.ellipse(w * .5 * S, h * .45 * S, w * .47 * S, h * .45 * S, 0, 0, 7); mx.fill();
     mx.beginPath(); mx.ellipse(w * .5 * S, h * .62 * S, w * .36 * S, h * .36 * S, 0, 0, 7); mx.fill();
+    // Kuvan oma taustaväri: mediaani pään soikion ulkopuolelta yläpuoliskosta (alhaalla on hartiat), ennen rajausta.
+    const bgRef = (() => { const raw = x.getImageData(0, 0, c.width, c.height).data, mk = mx.getImageData(0, 0, c.width, c.height).data, v = [[], [], []];
+      for (let yy = 0; yy < c.height * .55; yy += 3) for (let xx = 0; xx < c.width; xx += 3) { const i = (yy * c.width + xx) * 4; if (mk[i + 3] < 10 && raw[i + 3] > 200) for (let ch = 0; ch < 3; ch++) v[ch].push(raw[i + ch]); }
+      return useBg && v[0].length > 30 ? v.map((a) => (a.sort((p, q) => p - q), a[a.length >> 1])) : null; })();
     x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = "destination-in"; x.drawImage(m, 0, 0);
     const s = document.createElement("canvas"); s.width = w; s.height = h; const sx = s.getContext("2d"); sx.imageSmoothingQuality = "high"; sx.drawImage(c, 0, 0, w, h);
-    const img = sx.getImageData(0, 0, w, h), d = img.data;
+    const img = sx.getImageData(0, 0, w, h), d = img.data, mask0 = Uint8Array.from({ length: w * h }, (_, i) => d[i * 4 + 3] > 140 ? 1 : 0);
     // Tausta pois: täyttö soikion reunasta sisäänpäin pikseleihin, jotka eivät ole ihoa eivätkä tummaa tukkaa
     // ja jotka muistuttavat reunan väriä. Iho: punainen > vihreä > sininen; tukka: tumma.
-    const isSkin = (i) => d[i] > d[i + 1] && d[i + 1] >= d[i + 2] - 4 && d[i] - d[i + 2] > 18 && d[i] > 70;
-    const isHair = (i) => d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11 < 62;
+    const isBg = (i) => bgRef && Math.abs(d[i] - bgRef[0]) + Math.abs(d[i + 1] - bgRef[1]) + Math.abs(d[i + 2] - bgRef[2]) < 54;
+    const isSkin = (i) => !isBg(i) && d[i] > d[i + 1] && d[i + 1] >= d[i + 2] - 4 && d[i] - d[i + 2] > 18 && d[i] > 70;
+    // Suojattu ydin: kasvojen keskialue (silmät, nenä, suu, posket). Taustan poisto ei koskaan etene sinne.
+    const core = (j) => { const xx = j % w, yy = (j / w) | 0; return ((xx - w * .5) / (w * .3)) ** 2 + ((yy - h * .56) / (h * .3)) ** 2 < 1; };
+    const isHair = (i) => !isBg(i) && d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11 < 62;
+    for (let i = 0; i < w * h; i++) d[i * 4 + 3] = d[i * 4 + 3] > 140 ? 255 : 0;   // jyrkkä reuna: pehmeä reuna esti poiston etenemisen
     const seen = new Uint8Array(w * h), q = [];
     for (let i = 0; i < w * h; i++) { const xx = i % w, yy = (i / w) | 0, a = d[i * 4 + 3];
       if (a < 30) continue; const out = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([u, v]) => { const X = xx + u, Y = yy + v; return X < 0 || Y < 0 || X >= w || Y >= h || d[(Y * w + X) * 4 + 3] < 30; });
-      if (out && !isSkin(i * 4) && !isHair(i * 4)) { seen[i] = 1; q.push(i); } }
+      if (out && yy > h * .28 && !isSkin(i * 4) && !isHair(i * 4)) { seen[i] = 1; q.push(i); } }   // ei yläreunasta: tukka ja päähine jäävät
     while (q.length) { const i = q.pop(), xx = i % w, yy = (i / w) | 0, c0 = [d[i * 4], d[i * 4 + 1], d[i * 4 + 2]]; d[i * 4 + 3] = 0;
       for (const [u, v] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const X = xx + u, Y = yy + v; if (X < 0 || Y < 0 || X >= w || Y >= h) continue; const j = Y * w + X;
-        if (seen[j] || d[j * 4 + 3] < 30 || isSkin(j * 4) || isHair(j * 4)) continue;
-        if (Math.abs(d[j * 4] - c0[0]) + Math.abs(d[j * 4 + 1] - c0[1]) + Math.abs(d[j * 4 + 2] - c0[2]) > 70) continue; seen[j] = 1; q.push(j); } }
+        if (seen[j] || d[j * 4 + 3] < 30 || core(j) || isSkin(j * 4) || isHair(j * 4)) continue;
+        if (Math.abs(d[j * 4] - c0[0]) + Math.abs(d[j * 4 + 1] - c0[1]) + Math.abs(d[j * 4 + 2] - c0[2]) > (C_TOL ?? 110)) continue; seen[j] = 1; q.push(j); } }
+    // Siivous: vain suurin yhtenäinen alue jää (irralliset taustapalat pois), sisään jääneet reiät täytetään
+    // alkuperäisillä pikseleillä, ja yksinäiset reunapikselit (alle 2 naapuria) poistetaan kahdesti.
+    const op = (i) => d[i * 4 + 3] > 0, N4 = (i) => { const xx = i % w, yy = (i / w) | 0; return [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([u, v]) => [xx + u, yy + v]).filter(([X, Y]) => X >= 0 && Y >= 0 && X < w && Y < h).map(([X, Y]) => Y * w + X); };
+    const lab = new Int32Array(w * h).fill(-1), sizes0 = [];
+    for (let i = 0; i < w * h; i++) { if (!op(i) || lab[i] >= 0) continue; const id = sizes0.length, st0 = [i]; lab[i] = id; let n = 0;
+      while (st0.length) { const a = st0.pop(); n++; for (const b of N4(a)) if (op(b) && lab[b] < 0) { lab[b] = id; st0.push(b); } } sizes0.push(n); }
+    const big = sizes0.indexOf(Math.max(...sizes0));
+    for (let i = 0; i < w * h; i++) if (op(i) && lab[i] !== big) d[i * 4 + 3] = 0;
+    const outside = new Uint8Array(w * h), st1 = [];
+    for (let i = 0; i < w * h; i++) { const xx = i % w, yy = (i / w) | 0; if (!op(i) && (xx === 0 || yy === 0 || xx === w - 1 || yy === h - 1)) { outside[i] = 1; st1.push(i); } }
+    while (st1.length) { const a = st1.pop(); for (const b of N4(a)) if (!op(b) && !outside[b]) { outside[b] = 1; st1.push(b); } }
+    for (let i = 0; i < w * h; i++) if (!op(i) && !outside[i] && mask0[i]) d[i * 4 + 3] = 255;   // reikä pään sisällä: alkuperäinen pikseli takaisin
+    for (let pass = 0; pass < 2; pass++) { const kill = []; for (let i = 0; i < w * h; i++) if (op(i) && N4(i).filter(op).length < 2) kill.push(i); kill.forEach((i) => (d[i * 4 + 3] = 0)); }
     // Ihonsävyn sovitus saman henkilön neutraaliin kuvaan (eri valaistus eri kuvissa).
     const sk = [0, 0, 0]; let sn = 0;
     for (let i = 0; i < w * h; i++) { const xx = i % w, yy = (i / w) | 0; if (d[i * 4 + 3] > 140 && isSkin(i * 4) && Math.abs(xx - w / 2) < w * .25 && yy > h * .35 && yy < h * .7) { sk[0] += d[i * 4]; sk[1] += d[i * 4 + 1]; sk[2] += d[i * 4 + 2]; sn++; } }
@@ -95,7 +118,7 @@ for (const [id, moods] of Object.entries(C.henkilot ?? {})) {
   for (const [mood, file] of ordered) {
     if (mood.startsWith("_") || !file) continue;
     try {
-      const r = await P.ev(`faceOne(${JSON.stringify(file)}, ${JSON.stringify(sizes)}, ${colors}, ${JSON.stringify(moods._oikaisu?.[mood] ?? null)}, ${JSON.stringify(target)})`);
+      const r = await P.ev(`faceOne(${JSON.stringify(file)}, ${JSON.stringify(sizes)}, ${colors}, ${JSON.stringify(moods._oikaisu?.[mood] ?? null)}, ${JSON.stringify(target)}, ${Number(C.taustaero ?? 110)}, ${JSON.stringify((moods._taustavari ?? []).includes(mood))})`);
       if (r.err) { bad.push(`${mood} (${r.err})`); continue; }
       if (mood === "neutraali") target = r.skin;
       DATA[mood === "neutraali" ? id : `${id}:${mood}`] = r.face; ok.push(r.size < 120 ? `${mood}(pieni ${r.size}px)` : mood);
