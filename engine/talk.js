@@ -12,8 +12,12 @@ function beep(freq, ms = 220, type = "square", vol = 0.06) { try { actx ??= new 
 // Puhuja: GAME.playerId (pelaaja), ruudun hahmon id (esim. "kauppias") tai "muu" (kertoja).
 // Puhekuplat: hahmojen repliikit sarjakuvakuplina, häntä puhujan päähän;
 // kertoja ("muu") tekstilaatikkona ruudun yläreunassa.
-function say(text, who = GAME.playerId) {
-  return new Promise((res) => {
+// Ilme repliikin ajaksi: say("Mitä?!", "id", { ilme: "yllattynyt" }) tai say("[yllattynyt] Mitä?!", "id").
+// { jaa: true } jättää ilmeen päälle repliikin jälkeen.
+function say(text, who = GAME.playerId, { ilme = null, jaa = false } = {}) {
+  const tag = /^\[([a-zåäö]+)\]\s*/i.exec(text); if (tag) { ilme = tag[1].toLowerCase(); text = text.slice(tag[0].length); }
+  const prevMood = FACE_MOOD[who]; if (ilme) setMood(who, ilme);
+  return new Promise((res0) => { const res = () => { if (ilme && !jaa) setMood(who, prevMood); res0(); };
     const npc = room()?.actors?.find((a) => a.id === who); if (npc?.path) actorStop(npc);
     const spk = callSpk?.[who] ?? (who === GAME.playerId ? { x: st.x + camOff(), y: st.y - 50 * depth(st.y), c: "#c8a460" } : npc ? { x: npc.x + camOff(), y: npc.y - (npc.h ?? 44) * depth(npc.y), c: npc.color } : null);
     const el = document.createElement("div");

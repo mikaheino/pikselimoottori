@@ -24,6 +24,7 @@ tools/test.sh --nopea           # vain staattinen tarkistus ja yksikkötestit, i
 | `node tools/perf.mjs <peli>` | piirtoaika 4x hidastetulla prosessorilla | `OK demo p95 max ... ms` |
 | `node tools/art.mjs <peli>` | pikselikoko, paletti (`GAME.palette`), klikattavien kohteiden luettavuus | `OK demo ...: luettavuus OK` |
 | `node tools/sprites.mjs <peli>` | sprite-arkki yhteen kuvaan | polku `out/<peli>/spritet.png` |
+| `node tools/face.mjs <asetukset.json> [--arkki]` | valokuvista pikselipäät ja ilmeet: tunnistus, kohdistus silmien mukaan, tausta pois, ihonsävyn sovitus, paletti | rivi per henkilö, `kasvot.js` ja arkki |
 
 Vaatii vain Noden (18+) ja Chromen (`CHROME`-ympäristömuuttuja, jos ei oletuspolussa). Ei npm-riippuvuuksia.
 
@@ -48,9 +49,10 @@ Toisessa repossa: `tools/test.sh <juuri>` ja `node tools/flags.mjs <peli> <juuri
 | Spritet | `engine/sprite.js` | `defineSprite` (merkkiruudukot), `drawSprite` (ruutu, peilaus, värinvaihto, ääriviiva, hd), `animFrame` |
 | Piirto | `engine/gfx.js` | `r`, `px`, `vgrad`, `dither`, `paintBg`, `parallax`, `text3` / `text3c` (3x5-kylttifontti), `throughWord` (sanamaski) |
 | Liikkuvat hahmot | `engine/actors.js` | hahmon `path`, `speed`, `loop`, `wait`; `actorStop`, `actorResume`, `walkActor`; spotin `follow` |
-| Puhe ja skriptit | `engine/talk.js` | `say`, `script`, `choose`, `dialog`, `definePoints`, `iq`, `defineHints` |
+| Puhe ja skriptit | `engine/talk.js` | `say` (myös `{ ilme }` ja `"[ilme] teksti"`), `script`, `choose`, `dialog`, `definePoints`, `iq`, `defineHints` |
 | Puhelut | `engine/call.js` | `call`, `ring`, `callOnce` |
 | Tavoitteet | `engine/goals.js` | `defineGoals`, `goalsMissing`, `goalsDone`, `showGoals` |
+| Ilmeet | `engine/faces.js` | `PIXFACES["id:ilme"]`, `setMood(id, ilme)`, `moodName`; puuttuva ilme = neutraali |
 | Ottelu | `engine/match.js` | `match(cfg)`: käsikirjoitettu tulos, erätauot, slotit, lepattava kiekko, rangaistuslaukaukset |
 | Striimi | `engine/stream.js` | `streamOn`, `streamOff`, `streamChat` |
 | Kartta | `engine/map.js` | `defineMap`, `openMap` |

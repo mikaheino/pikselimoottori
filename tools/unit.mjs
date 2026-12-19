@@ -61,6 +61,9 @@ test("defineSprite: mitat, ankkuri ja animFrame", () => {
   E('defineSprite("t", { pal: { a: "#ff0000" }, frames: [["a.a", ".a."], [".a.", "a.a"]] })');
   eq(E('[SPRITES.t.w, SPRITES.t.h, SPRITES.t.anchor]'), [3, 2, [1, 2]]); eq(E("animFrame(0, 6, 2)"), 0); eq(E("animFrame(170, 6, 2)"), 1); });
 test("kankaan tarkkuus: oletus 2x ja kasvojen mitoitus", () => { eq(E("PXS"), 2); eq(E("FACE_PX"), 2); });
+test("ilmeet: moodName, setMood ja puuttuvan ilmeen varakuva", () => {
+  E('globalThis.PIXFACES_T = 1'); E('setMood("x", "iloinen")'); eq(E('moodName("x")'), "x", "ilman dataa neutraali");
+  E('setMood("x")'); eq(E('FACE_MOOD.x'), undefined); });
 const fails = [];
 for (const [n, f] of tests) { try { await f(); } catch (e) { fails.push(`${n}: ${e.message}`); } }
 console.log(fails.length ? `FAIL ${fails.length}/${tests.length}: ${fails.join(" | ")}` : `OK ${tests.length} testiä`);

@@ -79,7 +79,13 @@ function renderPix(P, v) {
   o.putImageData(img, 0, 0); return out;
 }
 const faceCache = {};
+// Ilmeet: PIXFACES["id:ilme"] (tools/face.mjs). FACE_MOOD[id] = nykyinen ilme; puuttuva ilme näyttää neutraalin.
+// setMood(id, ilme) asettaa, setMood(id) palauttaa neutraaliksi. say(teksti, id, { ilme }) ja "[ilme] teksti" (talk.js).
+const FACE_MOOD = {};
+const setMood = (id, mood = null) => { if (mood) FACE_MOOD[id] = mood; else delete FACE_MOOD[id]; };
+const moodName = (name) => { const m = FACE_MOOD[name]; return m && typeof PIXFACES !== "undefined" && PIXFACES[`${name}:${m}`] ? `${name}:${m}` : name; };
 function faceImg(name, size = "world", v = {}) {
+  name = moodName(name);
   const P = typeof PIXFACES !== "undefined" && PIXFACES[name]?.[size];
   if (P && !v.back) { const k = `pix|${name}|${size}|${v.talk ? 1 : 0}${v.blink ? 1 : 0}${v.over ? 1 : 0}`; return (faceCache[k] ??= renderPix(P, v)); }
   const k = `${name}|${size}|${v.talk ? 1 : 0}${v.blink ? 1 : 0}${v.back ? 1 : 0}`;
