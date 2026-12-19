@@ -63,3 +63,9 @@ Toisessa repossa: `tools/test.sh <juuri>` ja `node tools/flags.mjs <peli> <juuri
 
 Demo (`demo/`) käyttää kaikkia yllä olevia: huonevariantti, liikkuva hahmo, puhelu, ottelu, striimi, kartta,
 tavoitteet, tilamusiikki, spritet, paletti ja yksi SVGA-objekti (juliste). Tyyli: `docs/tyyli.md`.
+
+## Kasvovalitsin
+
+`node tools/picker.mjs <asetukset.json> [portti]` avaa paikallisen sovelluksen (http://127.0.0.1:3040/), jossa jokaiselle
+henkilölle valitaan paras kuva jokaiseen ilmeeseen pikseliesikatselun perusteella. Tallenna kirjoittaa asetuksiin,
+Generoi ajaa `tools/face.mjs`:n. Kuvat ja esikatselut pysyvät asetusten kansiossa.
