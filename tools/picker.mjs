@@ -31,9 +31,10 @@ function people() {
 }
 // Esikatselu: yksi Chrome koko istunnolle, jono yksi kerrallaan, tulos välimuistiin (tiedosto + koko + muokkausaika).
 const P = await open("valitsin", { root: imgDir, page: "__tyhja", args: ["--enable-experimental-web-platform-features"] });
-await P.ev(readFileSync(new URL("./facelib.js", import.meta.url), "utf8"));
+const LIB = readFileSync(new URL("./facelib.js", import.meta.url), "utf8"), LIBV = createHash("sha1").update(LIB).digest("hex").slice(0, 8);   // esikatselut uusiutuvat, kun kirjasto muuttuu
+await P.ev(LIB);
 let chain = Promise.resolve();
-const keyOf = (f, tv) => { const s = statSync(join(imgDir, f)); return createHash("sha1").update(`${f}|${s.size}|${s.mtimeMs}|${tv}`).digest("hex").slice(0, 16); };
+const keyOf = (f, tv) => { const s = statSync(join(imgDir, f)); return createHash("sha1").update(`${LIBV}|${f}|${s.size}|${s.mtimeMs}|${tv}`).digest("hex").slice(0, 16); };
 function preview(f, tv) {
   const k = keyOf(f, tv), p = join(cacheDir, k + ".json");
   if (existsSync(p)) return Promise.resolve(JSON.parse(readFileSync(p, "utf8")));
