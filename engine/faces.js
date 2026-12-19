@@ -113,8 +113,17 @@ function faceImg(name, size = "world", v = {}) {
   const P = typeof PIXFACES !== "undefined" && PIXFACES[name]?.[size];
   if (P && !v.back) { const k = `pix|${name}|${size}|${v.talk ? 1 : 0}${v.blink ? 1 : 0}${v.over ? 1 : 0}`; return (faceCache[k] ??= renderPix(P, v)); }
   const k = `${name}|${size}|${v.talk ? 1 : 0}${v.blink ? 1 : 0}${v.back ? 1 : 0}`;
+  if (!FACES[name]) return (faceCache[k] ??= P ? pixBack(renderPix(P, {})) : noFace(name, HEAD[size] ?? HEAD.world));
   return (faceCache[k] ??= renderFace(name, HEAD[size], v));
 }
+// Valokuvapää takaa: kuvan siluetti tummimmalla hiussävyllä (kasvot eivät näy selin).
+function pixBack(img) {
+  const c = document.createElement("canvas"); c.width = img.width; c.height = img.height; const x = c.getContext("2d");
+  x.drawImage(img, 0, 0); x.globalCompositeOperation = "source-atop"; x.fillStyle = "#2a2018"; x.fillRect(0, 0, c.width, c.height);
+  x.fillStyle = "#3a2c20"; x.fillRect(0, 0, c.width, Math.round(c.height * .35)); return c;
+}
+// Puuttuva pää ei kaada piirtosilmukkaa: tyhjä kuva ja yksi varoitus konsoliin.
+function noFace(name, [w, h]) { console.warn(`Pikselimoottori: ei päätä nimellä "${name}" (PIXFACES tai FACES)`); const c = document.createElement("canvas"); c.width = w; c.height = h; return c; }
 // Pää kaulan kohtaan (x, y = leuan alareuna). Bobblehead: pää keinuu kävellessä ja
 // puhuessa, silmät räpsyvät omaan tahtiinsa. dir < 0 peilaa.
 function head(name, x, y, t, { talking = false, moving = false, dir = 1, size = "world", seedv = 0, back = false } = {}) {
