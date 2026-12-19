@@ -1,0 +1,7 @@
+[
+  { "nimi": "otsikko", "tee": "title = true" },
+  { "nimi": "asema-paiva", "tee": "title = false; st.flags.yo = false; go('asema', 40, true); KULKIJA.x = 90; actorStop(KULKIJA)" },
+  { "nimi": "asema-yo", "tee": "st.flags.yo = true; go('asema', 40, true)" },
+  { "nimi": "striimi", "tee": "st.flags.yo = false; go('asema', 40, true); streamOn({ title: 'DEMO LIVE', viewers: 12, chat: ['HEI!', 'MOI MOI'] })" },
+  { "nimi": "laituri", "tee": "streamOff(); go('laituri', 40, true)" }
+]

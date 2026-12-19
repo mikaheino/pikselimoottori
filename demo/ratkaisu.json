@@ -1,0 +1,22 @@
+{ "askeleet": [
+  ["tee", "Katso", "lista"],
+  ["tee", "Poimi", "kolikko"],
+  ["oleta", "has('kolikko') && st.flags.kolikko1"],
+  ["tee", "Puhu", "kulkija"],
+  ["tee", "Käytä", "kytkin"],
+  ["oleta", "roomVariant() === 'yo'"],
+  ["tee", "Käytä", "kytkin"],
+  ["tee", "Käytä", "kamera"],
+  ["oleta", "!!STREAM"],
+  ["tee", "Käytä", "kamera"],
+  ["tee", "Käytä", "puhelinkoppi"],
+  ["valitse", 1],
+  ["valitse", 1],
+  ["oleta", "st.flags.demoPuhelu"],
+  ["tee", "Käytä", "televisio"],
+  ["oleta", "st.iq?.ottelu && st.autosave === 'demo-era-2'"],
+  ["tee", "Kävele", "kartta"],
+  ["tee", "Kävele", "laituri"],
+  ["oleta", "st.scene === 'laituri' && st.iq?.kartta"],
+  ["oleta", "goalsDone()"]
+] }

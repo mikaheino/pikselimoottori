@@ -1,0 +1,61 @@
+#!/usr/bin/env node
+// Moottorin yksikkötestit ilman selainta ja riippuvuuksia: moottorin tiedostot ajetaan Noden vm-kontekstissa
+// DOM-tyngän päällä (kaikki DOM-kutsut ovat tyhjiä), ja puhtaita funktioita testataan suoraan.
+// Käyttö: node tools/unit.mjs [juuri]. Tulostaa yhden rivin: OK <n> testiä | FAIL <n>/<m>: nimi: syy ...
+import { readFileSync } from "node:fs";
+import { runInContext, createContext } from "node:vm";
+const R = process.argv[2] ?? new URL("..", import.meta.url).pathname;
+// Tynkä: mikä tahansa ominaisuus palauttaa tyngän, kutsu palauttaa tyngän; numeroksi 0, merkkijonoksi "".
+const stub = () => { const f = function () {}; return new Proxy(f, {
+  get: (t, k) => k === Symbol.toPrimitive ? (h) => (h === "number" ? 0 : "") : k === "then" ? undefined : k === "length" ? 0 : k === Symbol.iterator ? function* () {} : stub(),
+  apply: () => stub(), construct: () => stub(), set: () => true }); };
+const store = new Map();
+const ctx = createContext({
+  console, setTimeout, clearTimeout, setInterval: () => 0, clearInterval: () => {}, performance, URL, URLSearchParams, Promise, Math, JSON, Date, Map, Set,
+  location: { search: "" }, document: stub(), window: {}, navigator: { userAgent: "node" }, requestAnimationFrame: () => 0, matchMedia: () => ({ matches: false }),
+  addEventListener: () => {}, dispatchEvent: () => {}, Event: function () {}, MouseEvent: function () {}, Image: function () {}, AudioContext: function () { return stub(); },
+  localStorage: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) },
+  innerWidth: 960, innerHeight: 440, Blob: function () {},
+});
+const order = [...readFileSync(`${R}/index.html`, "utf8").matchAll(/src="(engine\/[a-z0-9]+\.js)"/g)].map((m) => m[1]).filter((f) => !f.endsWith("boot.js"));
+runInContext(order.map((f) => readFileSync(`${R}/${f}`, "utf8")).join("\n;\n"), ctx, { filename: "engine" });
+const E = (expr) => runInContext(expr, ctx);
+const tests = [], test = (name, fn) => tests.push([name, fn]);
+const eq = (a, b, msg = "") => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(`${msg} odotettiin ${JSON.stringify(b)}, saatiin ${JSON.stringify(a)}`); };
+const ok = (v, msg) => { if (!v) throw new Error(msg); };
+
+test("text3w: merkkien leveys ja skaala", () => { eq(E('text3w("ABC")'), 11); eq(E('text3w("ÄÖ–", 2)'), 22); });
+test("FONT3: uudet merkit määritelty", () => { for (const c of ["–", "·", "#", "@", "%", "(", ")", ".", "Å"]) ok(E(`FONT3[${JSON.stringify(c)}]`)?.length === 15, `puuttuu ${c}`); });
+test("wordMetrics: pidempi sana on leveämpi, korkeus rajattu", () => { const h = E("wordMaxH(5)"); ok(h >= 14 && h <= 136, "korkeus"); ok(E(`wordMetrics(${h}, 6).word > wordMetrics(${h}, 5).word`), "leveys ei kasva"); eq(E(`wordMetrics(${h}, 5).h`) % 7, 0, "7 solua"); });
+test("findPath: suora reitti avoimella lattialla", () => {
+  E(`ROOMS.t = { walk: [[[0, 100], [320, 100], [320, 136], [0, 136]]], spots: [] }; st.scene = "t";`);
+  const p = E("findPath(20, 120, 300, 120)"); ok(p.length >= 1, "ei reittiä"); eq(p.at(-1).map(Math.round), [300, 120]); });
+test("findPath: kiertää esteen (kaksi aluetta, kapea käytävä)", () => {
+  E(`ROOMS.u = { walk: [[[0, 100], [140, 100], [140, 136], [0, 136]], [[140, 126], [180, 126], [180, 136], [140, 136]], [[180, 100], [320, 100], [320, 136], [180, 136]]], spots: [] }; st.scene = "u";`);
+  const p = E("findPath(20, 105, 300, 105)"); ok(p.length >= 2, "ei kiertoa"); ok(p.some(([, y]) => y >= 125), "reitti ei käy käytävässä"); });
+test("roomVariant: huoneen variantti", () => { E(`ROOMS.v = { variant: () => st.flags.yo ? "yo" : "paiva", spots: [] }; st.flags.yo = true;`); eq(E('roomVariant("v")'), "yo"); eq(E('roomVariant("t")'), ""); });
+test("give once: nouto vain kerran", () => {
+  E(`ITEMS.k = { name: "kolikko" }; st.inv = []; give("k", { once: "k1" }); take("k"); give("k", { once: "k1" });`);
+  eq(E("st.inv"), []); eq(E("st.flags.k1"), true); });
+test("writeCarry / readCarry ja autosave", () => {
+  E(`writeCarry("osa-valmis", { a: 1 }); GAME.saveKey = "u-save"; st.scene = "t"; autosave("era-2");`);
+  eq(E('readCarry("osa-valmis")'), { a: 1 }); eq(E('readSave("u-save").data.autosave'), "era-2"); eq(E('readCarry("ei-ole")'), null); });
+test("overlay-pino palauttaa edellisen", () => { E("overlay = null; const A = () => 1, B = () => 2; pushOverlay(A); pushOverlay(B); popOverlay(); globalThis.__o = overlay === A; popOverlay(); globalThis.__n = overlay === null;"); ok(E("__o && __n"), "pino väärin"); });
+test("goals: puuttuvat, valmis ja porrastettu vihje", () => {
+  E(`st.flags = {}; defineGoals([{ id: "a", label: "A", done: () => !!st.flags.a, hint: ["1", "2", "3"] }, { id: "b", label: "B", open: () => !!st.flags.a, done: () => false, hint: ["x"] }]);`);
+  eq(E("goalsMissing().map((q) => q.id)"), ["a"]); eq(E("goalHint()[0]"), "1"); eq(E("goalHint()[0]"), "2"); eq(E("goalHint()[0]"), "3"); eq(E("goalHint()[0]"), "3");
+  E("st.flags.a = true"); eq(E("goalsMissing().map((q) => q.id)"), ["b"]); ok(!E("goalsDone()"), "ei pitäisi olla valmis"); });
+test("actorsStep: hahmo kulkee reittiä ja kääntyy", () => {
+  E(`globalThis.__A = { id: "x", x: 0, y: 120, path: [[0, 120], [10, 120]], speed: 1000 }; ROOMS.w = { actors: [__A], spots: [{ follow: __A, w: 4, h: 10 }] };`);
+  for (let i = 0; i < 6; i++) E("actorsStep(ROOMS.w, .05)");
+  ok(E("__A.x >= 0 && __A.x <= 10"), "hahmo karkasi reitiltä"); eq(E("[ROOMS.w.spots[0].x, ROOMS.w.spots[0].y]"), E("[Math.round(__A.x - 2), Math.round(__A.y - 10)]"), "spot ei seuraa"); });
+test("actorStop pysäyttää", () => { E("actorStop(__A); globalThis.__x0 = __A.x; actorsStep(ROOMS.w, .05);"); ok(E("__A.x === __x0"), "liikkui pysäytettynä"); E("actorResume(__A)"); });
+test("calDates: koko päivä ja kellonaika UTC:nä", () => {
+  eq(E('calDates({ start: "2027-12-11" })'), ["20271211", "20271212"]);
+  eq(E('calDates({ start: "2027-12-11T18:00:00+02:00", end: "2027-12-11T23:00:00+02:00" })'), ["20271211T160000Z", "20271211T210000Z"]); });
+test("roomTheme: taulukko ja funktio", () => { E('GAME.roomMusic = { t: "a" }; st.scene = "t";'); eq(E("roomTheme()"), "a"); E('GAME.roomMusic = (s, f) => (f.yo ? "y" : "p"); st.flags.yo = 1;'); eq(E("roomTheme()"), "y"); });
+
+const fails = [];
+for (const [n, f] of tests) { try { await f(); } catch (e) { fails.push(`${n}: ${e.message}`); } }
+console.log(fails.length ? `FAIL ${fails.length}/${tests.length}: ${fails.join(" | ")}` : `OK ${tests.length} testiä`);
+process.exit(fails.length ? 1 : 0);

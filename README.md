@@ -1,0 +1,58 @@
+# Pikselimoottori
+
+Pieni point-and-click-moottori selaimeen 1990-luvun seikkailupelien tapaan. Ei riippuvuuksia, ei kuva- eikä
+äänitiedostoja: grafiikka ja musiikki ovat koodia. Maailma on 320 x 136 pikseliä, kangas 2x.
+
+Moottori ei sisällä pelisisältöä. Peli on omassa kansiossaan (`<peli>/files.js` ja sen tiedostot), ja
+`index.html` valitsee pelin: `<script src="engine/boot.js" data-games="demo muu">` (ensimmäinen on oletus,
+`?peli=<id>` vaihtaa).
+
+## Aja ja tarkista
+
+```
+node tools/serve.mjs            # http://localhost:3030/  (?peli=demo, ?testi, ?nopeus=N, ?mobiili, ?alku=<kohta>)
+tools/test.sh                   # kaikki testit, yksi rivi työkalua kohden (noin 15 s)
+tools/test.sh --nopea           # vain staattinen tarkistus ja yksikkötestit, ilman Chromea (noin 1 s)
+```
+
+| Työkalu | Mitä tekee | Tuloste |
+| --- | --- | --- |
+| `tools/check.sh [juuri]` | syntaksi, liput ja pisteet (`flags.mjs`), esineet ja tavoitteet (`route.mjs`) | `check: OK` |
+| `node tools/unit.mjs [juuri]` | yksikkötestit Nodessa DOM-tyngän päällä | `OK 14 testiä` |
+| `node tools/play.mjs <peli>` | läpipeluu `<peli>/ratkaisu.json`:lla päätteettömässä Chromessa | `OK demo 20 askelta 6.4 s` tai ensimmäinen kaatuva askel |
+| `node tools/shots.mjs <peli> [--hyvaksy]` | kuvavertailu `<peli>/kuvat.json`:n näkymille | `OK demo 5 näkymää` tai poikkeavat, kuvat `out/` |
+| `node tools/perf.mjs <peli>` | piirtoaika 4x hidastetulla prosessorilla | `OK demo p95 max ... ms` |
+
+Vaatii vain Noden (18+) ja Chromen (`CHROME`-ympäristömuuttuja, jos ei oletuspolussa). Ei npm-riippuvuuksia.
+
+### Agentille (mikä tahansa työkalu)
+
+- Aja muutoksen jälkeen `tools/test.sh`. Lue vain sen tuloste; se on lyhyt tarkoituksella.
+- Kuvia ei tarvitse avata, ellei `shots.mjs` ilmoita poikkeamaa. Silloin avaa vain mainitut `out/<peli>/<nimi>.png`.
+  Jos muutos on tarkoituksellinen, hyväksy: `node tools/shots.mjs <peli> --hyvaksy`.
+- `play.mjs`:n FAIL kertoo askeleen, syyn ja viimeiset repliikit; näkyvät kohteet ovat mukana virheviestissä.
+- Testitila (`?testi`) ajaa odotukset, repliikit ja kävelyn 20x nopeammin (`?nopeus=N`).
+- Testirajapinta selaimessa: `window.engine` (katso, tee, valitse, vihje, aloita). Se näyttää vain sen, minkä pelaaja näkee.
+
+Toisessa repossa: `tools/test.sh <juuri>` ja `node tools/flags.mjs <peli> <juuri>`.
+
+## Rajapinta lyhyesti
+
+| Alue | Tiedosto | Funktiot |
+| --- | --- | --- |
+| Tila, huoneet, tallennus | `engine/core.js` | `defineRoom` (myös `variant`), `give(k, { once })`, `take`, `has`, `saveGame`, `autosave`, `readSave`, `writeCarry` / `readCarry`, `pushOverlay` / `popOverlay`, `defineStrip`, `startEngine` |
+| Piirto | `engine/gfx.js` | `r`, `px`, `vgrad`, `dither`, `paintBg`, `parallax`, `text3` / `text3c` (3x5-kylttifontti), `throughWord` (sanamaski) |
+| Liikkuvat hahmot | `engine/actors.js` | hahmon `path`, `speed`, `loop`, `wait`; `actorStop`, `actorResume`, `walkActor`; spotin `follow` |
+| Puhe ja skriptit | `engine/talk.js` | `say`, `script`, `choose`, `dialog`, `definePoints`, `iq`, `defineHints` |
+| Puhelut | `engine/call.js` | `call`, `ring`, `callOnce` |
+| Tavoitteet | `engine/goals.js` | `defineGoals`, `goalsMissing`, `goalsDone`, `showGoals` |
+| Ottelu | `engine/match.js` | `match(cfg)`: käsikirjoitettu tulos, erätauot, slotit, lepattava kiekko, rangaistuslaukaukset |
+| Striimi | `engine/stream.js` | `streamOn`, `streamOff`, `streamChat` |
+| Kartta | `engine/map.js` | `defineMap`, `openMap` |
+| Musiikki | `engine/music.js` | `defineTheme`, `music`; `GAME.roomMusic` taulukko tai funktio |
+| Efektit | `engine/fx.js` | `transition`, `goFx`, `shake`, `flash`, `closeUp`, `room.light`, `extras` |
+| Tapahtuma | `engine/event.js` | `eventCard`, kalenterikutsu (.ics, Google, Outlook) |
+| Testaus | `engine/dev.js` | `?testi`: `window.engine` (katso, tee, valitse, vihje); `defineStart`, `definePreview` |
+
+Demo (`demo/`) käyttää kaikkia yllä olevia: huonevariantti, liikkuva hahmo, puhelu, ottelu, striimi, kartta,
+tavoitteet ja tilamusiikki.

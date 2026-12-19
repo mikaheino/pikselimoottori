@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="fi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pikselimoottori</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bangers&family=VT323&display=swap" rel="stylesheet">
+<style>
+/* Pikselimoottori -- point-and-click-moottorin sivupohja. Peli piirtää kaiken canvasille. */
+:root {
+  --bg: #000; --ui: #000; --verb: #2c7c2c; --verb-hi: #5cfc5c; --sentence: #5cfcfc;
+  --inv: #1c1c6c; --inv-hi: #fcfc54; --txt: #fcfcfc;
+}
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) { --bg: #000; } }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--txt); font-family: "VT323", ui-monospace, monospace; }
+body { min-height: 100vh; display: grid; place-items: center; padding: 16px; }
+#game { width: min(960px, 100%); position: relative; user-select: none; }
+#stage { position: relative; width: 100%; aspect-ratio: 320 / 136; background: #000; }
+canvas { width: 100%; height: 100%; display: block; image-rendering: pixelated; image-rendering: crisp-edges; cursor: crosshair; }
+#view { position: absolute; inset: 0; }
+#say { position: absolute; inset: 0; pointer-events: none; }
+/* Puhekupla: valkoinen, puhujan värinen reunus, häntä puhujan päähän (--tail = sivusiirtymä). */
+.bubble { position: absolute; transform: translateX(-50%); width: max-content; max-width: 48%; padding: .35em .6em .4em; background: #fcfcf4; color: #1c1c1c;
+  border: 3px solid var(--c, #1c1c1c); border-radius: 14px; box-shadow: 3px 3px 0 rgba(0,0,0,.55); text-align: center;
+  font-size: clamp(14px, 2.4vw, 24px); line-height: 1.05; white-space: pre-line; animation: pop .14s ease-out both; }
+.bubble::after, .bubble::before { content: ""; position: absolute; left: calc(50% + var(--tail, 0px)); transform: translateX(-50%); width: 0; height: 0; border-style: solid; }
+.bubble::before { top: 100%; border-width: 13px 9px 0 9px; border-color: var(--c, #1c1c1c) transparent transparent transparent; }
+.bubble::after { top: calc(100% - 1px); border-width: 9px 6px 0 6px; border-color: #fcfcf4 transparent transparent transparent; }
+@keyframes pop { from { transform: translateX(-50%) scale(.7); opacity: 0; } to { transform: translateX(-50%) scale(1); opacity: 1; } }
+/* Kertoja: tekstilaatikko ruudun yläreunassa, kuin sarjakuvan tekstiruutu. */
+.caption { position: absolute; left: 50%; top: 4%; transform: translateX(-50%); max-width: 80%; padding: .3em .7em; background: #fcf09c; color: #2c1c08;
+  border: 3px solid #2c1c08; box-shadow: 3px 3px 0 rgba(0,0,0,.55); text-align: center; font-size: clamp(14px, 2.4vw, 24px); line-height: 1.05; white-space: pre-line; }
+/* Lähikuvan aikana (fx.js closeUp) teksti mahtuu kuvan yläpuolelle jäävään kaistaan: yksi rivi, pienempi. */
+.caption.close { top: 1%; max-width: 96%; padding: .15em .6em; border-width: 2px; border-color: var(--c, #2c1c08); font-size: min(2.05vw, 20px); white-space: nowrap; }
+.line { position: absolute; transform: translateX(-50%); max-width: 46%; text-align: center; font-size: clamp(15px, 2.6vw, 26px); line-height: 1.05;
+  text-shadow: 2px 0 #000, -2px 0 #000, 0 2px #000, 0 -2px #000, 2px 2px #000; white-space: pre-line; }
+#sentence { height: 1.4em; text-align: center; color: var(--sentence); font-size: clamp(16px, 2.8vw, 28px); padding-top: 4px; }
+#ui { display: grid; grid-template-columns: 1.15fr 1fr; gap: 10px; padding: 4px 6px 10px; min-height: 9.2em; font-size: clamp(16px, 2.8vw, 28px); }
+#verbs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 6px; align-content: start; }
+#verbs button, #dialog button { all: unset; cursor: pointer; color: var(--verb); line-height: 1.15; }
+#verbs button:hover, #verbs button.on { color: var(--verb-hi); }
+#verbs button.def { color: #a8fca8; text-shadow: 0 0 6px #2c7c2c; }
+#inv { display: grid; grid-template-columns: repeat(4, 1fr); grid-auto-rows: minmax(0, max-content); gap: 6px; align-content: start; background: var(--inv); padding: 6px; border: 2px solid #3c3cac; }
+/* Tavarat kuvakkeina (MI2): vapaasti paneelin päällä ilman ruutuja (palaute 25.10.: "turhat neliöt"). */
+#inv button { all: unset; cursor: pointer; display: grid; place-items: center; aspect-ratio: 3 / 2; }
+#inv button img { width: 100%; height: 100%; image-rendering: pixelated; }
+#inv button.new { animation: newItem .45s ease-in-out 5 alternate; }
+#inv button.nudge { animation: nudge 1.6s ease-in-out infinite; }
+@keyframes nudge { 50% { filter: drop-shadow(0 0 4px rgba(252,212,28,.8)); } }
+@keyframes newItem { to { filter: drop-shadow(0 0 6px #fcd41c); transform: scale(1.15); } }
+#inv button:hover { transform: scale(1.08); filter: brightness(1.15); } #inv button.sel { filter: drop-shadow(0 0 2px var(--inv-hi)) drop-shadow(0 0 2px var(--inv-hi)); transform: scale(1.08); }
+.sys button { all: unset; cursor: pointer; color: #5c8c5c; } .sys button:hover { color: var(--verb-hi); }
+#dialog { display: none; flex-direction: column; gap: 2px; padding: 4px 6px 10px; min-height: 9.2em; font-size: clamp(16px, 2.8vw, 28px); }
+#dialog button { color: #fc54fc; } #dialog button.asked { color: #7c3c9c; } #dialog button:hover { color: #fcfc54; }
+#iq { color: #fcc81c; cursor: pointer; } #iq:hover { text-decoration: underline; }
+.card table { border-collapse: collapse; width: 100%; } .card td { padding: 1px 4px; color: #a8c8fc; } .card td.n { text-align: right; color: #fcfcfc; } .card tr.full td { color: #5cfc5c; }
+#game.talking #ui { display: none; } #game.talking #dialog { display: flex; }
+/* Välikohtauksessa himmeä pikseliristikko eikä "wait": macOS näyttää waitin pyörivänä
+   latausikonina, ja peli näytti jumittuvan. */
+#game.cut canvas { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='17' height='17' shape-rendering='crispEdges'%3E%3Cpath d='M8 0h1v6H8zM8 11h1v6H8zM0 8h6v1H0zM11 8h6v1h-6z' fill='%23707090'/%3E%3C/svg%3E") 8 8, default; }
+.hint { margin-top: 10px; color: #545454; font-size: 18px; text-align: center; }
+@media (max-width: 520px) { #ui { grid-template-columns: 1fr; } }
+.dim { position: absolute; inset: 0; background: rgba(4,4,20,.6); }
+.card { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(92%, 420px); max-height: 96%; overflow: auto; background: #10104c; border: 2px solid #fcd41c;
+  color: #e8e0c8; font: 15px VT323, monospace; padding: 12px 16px; display: grid; gap: 7px; box-shadow: 0 0 0 4px #000, 0 10px 30px #000a; z-index: 5; }
+.card h2 { margin: 0; color: #fcfc54; font-size: 26px; letter-spacing: .04em; }
+.card p { margin: 0; }
+.card label { display: grid; gap: 2px; color: #a8c8fc; }
+.card input { font: 16px VT323, monospace; background: #000; color: #fcfcfc; border: 1px solid #5c5ca8; padding: 4px 6px; }
+.card small { color: #8c8cc8; }
+.card .row { display: flex; gap: 12px; }
+.card button { all: unset; cursor: pointer; padding: 4px 12px; background: #fcd41c; color: #10104c; font: 18px VT323, monospace; }
+.card button[data-close] { background: transparent; color: #8c8cc8; }
+.card .std { color: #fc9c7c; font: 30px/1 Bangers, VT323, sans-serif; letter-spacing: .06em; }
+.card .when { color: #fcfcfc; font-size: 22px; }
+.card .cal { flex-wrap: wrap; gap: 8px; }
+.card .cal a { padding: 4px 12px; border: 1px solid #fcd41c; color: #fcd41c; text-decoration: none; font: 18px VT323, monospace; }
+.card .msg { color: #fc9c7c; min-height: 1em; }
+/* Kosketustila (engine/touch.js): toimintovalikko verbilistan tilalle, isommat napautuskohteet. */
+html:not(.touch) .hint .tch, html:not(.touch) .hint .rot, html.touch .hint .desk { display: none; }
+html.touch body { touch-action: manipulation; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent;
+  place-items: start center; padding: 10px 8px; }
+html.touch #verbs { display: none; }
+html.touch #ui { grid-template-columns: 1fr; min-height: 0; padding: 4px 0 8px; }
+html.touch #inv { grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 8px; min-height: 58px; }
+html.touch #sentence { font-size: 20px; }
+html.touch #dialog { min-height: 0; gap: 0; font-size: 20px; }
+html.touch #dialog button { padding: 7px 4px; border-bottom: 1px solid #2c1c3c; line-height: 1.1; }
+html.touch .hint { font-size: 17px; }
+html.touch .hint .sys { display: block; margin-top: 6px; }
+html.touch .sys button { padding: 6px 6px; }
+html.touch .hint .rot { display: block; margin-top: 6px; color: #fcc81c; }
+html.touch .bubble { max-width: 66%; }
+html.touch .dim { position: fixed; z-index: 50; }
+html.touch .card { max-height: 92dvh; font-size: 17px; }
+#tapback { position: fixed; inset: 0; z-index: 59; }
+#tapmenu { position: fixed; z-index: 60; background: #10104c; border: 2px solid #5cfcfc; box-shadow: 0 0 0 3px #000, 0 8px 22px #000c; padding: 6px 6px 8px; font-family: VT323, monospace; }
+#tapmenu .nm { color: #5cfcfc; font-size: 21px; text-align: center; padding: 0 4px 4px; max-width: 280px; }
+#tapmenu .vb { display: grid; grid-template-columns: repeat(3, minmax(78px, 1fr)); gap: 4px; }
+#tapmenu button { all: unset; cursor: pointer; text-align: center; padding: 8px 4px; font-size: 21px; color: #a8fca8; background: #1c3c1c; border: 1px solid #2c7c2c; }
+#tapmenu button.def { color: #10104c; background: #5cfc5c; border-color: #a8fca8; }
+#tapmenu button:active { filter: brightness(1.3); }
+#tapmenu[hidden], #tapback[hidden], #stage .edge[hidden] { display: none; }
+#stage .edge { all: unset; position: absolute; top: 50%; transform: translateY(-50%); width: 26px; height: 46px; display: grid; place-items: center; z-index: 3;
+  background: rgba(0,0,0,.55); color: #fcfc54; font-size: 30px; line-height: 1; border: 1px solid #fcfc5488; cursor: pointer; animation: nudge 1.6s ease-in-out infinite; }
+#stage .edge.vasen { left: 2px; } #stage .edge.oikea { right: 2px; }
+/* Pystyasento: kamera zoomaa (touch.js, html.zoom): ikkuna on matalampi kuin koko kenttä leveänä olisi
+   korkea, ja ikkunaa leveämpi #view liukuu pelaajan tai puhujan mukana. */
+html.zoom { --zh: min(40dvh, 72vw); }
+html.zoom #stage { aspect-ratio: auto; height: var(--zh); overflow: hidden; }
+html.zoom #view { right: auto; width: calc(var(--zh) * 320 / 136); transform: translateX(var(--zx, 0px)); }
+html.zoom .bubble { max-width: 86vw; }
+html.touch #game.talking #sentence { visibility: hidden; }
+/* Vaaka-asento: kuva lähes koko korkeudelle, tavarat ohueksi riviksi yläreunaan, lauserivi kuvan päälle,
+   Vihje/Tallenna/Lataa/Musiikki valikkonapin taakse ja keskustelun vaihtoehdot kuvan yläosaan. Kaikki
+   napautettava ylhäällä: iOS:n sovellusselaimen kelluva työkalurivi peittää alareunan. */
+#mnu { display: none; }
+@media (orientation: landscape) {
+  html.touch { --sw: min(100vw, calc((100dvh - 44px) * 320 / 136)); }
+  html.touch body { padding: 0; display: block; }
+  html.touch #game { width: 100vw; height: 100vh; height: 100dvh; display: flex; flex-direction: column; align-items: center; }
+  html.touch #stage { width: var(--sw); flex: none; }
+  html.touch #sentence { position: absolute; top: 47px; right: calc((100vw - var(--sw)) / 2 + 4px); z-index: 4; text-align: right; height: auto; max-width: calc(var(--sw) * .5); padding: 0 8px;
+    font-size: 17px; background: rgba(0,0,12,.6); pointer-events: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  html.touch #sentence:empty { display: none; }
+  html.touch #ui { width: var(--sw); height: 44px; padding: 3px 50px 3px 0; display: block; order: -1; }
+  html.touch #game.talking #ui { display: block; visibility: hidden; }     /* rivin paikka pysyy: kuva ei hypi */
+  html.touch #inv { display: flex; height: 100%; min-height: 0; gap: 8px; padding: 1px 8px; overflow-x: auto; border-width: 1px; }
+  html.touch #inv button { height: 100%; flex: none; }
+  html.touch .hint { position: absolute; right: max(4px, calc((100vw - var(--sw)) / 2)); top: 3px; margin: 0; font-size: 18px; z-index: 7; }
+  html.touch .hint .tch, html.touch .hint .rot, html.touch #game.talking .hint { display: none; }
+  html.touch #mnu { all: unset; display: grid; place-items: center; width: 42px; height: 38px; color: #fcfc54; font-size: 26px; background: #1c1c6c; border: 1px solid #3c3cac; cursor: pointer; }
+  html.touch .hint .sys { display: none; }
+  html.touch .hint.open .sys { display: flex; flex-direction: column; align-items: stretch; position: absolute; right: 0; top: 42px; min-width: 190px; margin: 0;
+    background: #10104c; border: 2px solid #5cfcfc; box-shadow: 0 0 0 3px #000; padding: 4px 0; font-size: 22px; text-align: left; }
+  html.touch .hint.open .sys > * { padding: 6px 14px; } html.touch .hint.open .sys .dot { display: none; }
+  html.touch #dialog { position: absolute; left: 50%; transform: translateX(-50%); width: var(--sw); top: 44px; z-index: 6; max-height: 62dvh; overflow-y: auto;
+    background: rgba(0,0,16,.88); border-bottom: 2px solid #5c2c7c; padding: 2px 10px 6px; }
+}
+/* Pystyasento puhelimessa: valinnainen kehotus kääntää laite (html.rotate-hint, engine/touch.js). */
+#rotate { display: none; }
+@media (orientation: portrait) { html.rotate-hint.touch #rotate { display: grid; position: fixed; inset: 0; z-index: 60; place-items: center;
+  background: rgba(0,0,0,.88); color: #fcfcfc; font: 24px VT323, monospace; text-align: center; padding: 24px; } }
+body { min-height: 100dvh; }
+</style>
+</head>
+<body>
+<div id="rotate">Käännä puhelin vaakaan.</div>
+<div id="game">
+  <div id="stage"><div id="view"><canvas id="c" width="640" height="272"></canvas><div id="say"></div></div></div>
+  <div id="sentence"></div>
+  <div id="ui"><div id="verbs"></div><div id="inv"></div></div>
+  <div id="dialog"></div>
+  <div class="hint"><span class="desk">Valitse verbi, sitten kohde. Oikea painike = oletustoiminto. Esc tai klikkaus ohittaa repliikin.</span>
+    <span class="tch">Napauta kohdetta tai tavaraa: valitse toiminto. Napauta maata: kävele. Napautus ohittaa repliikin.</span>
+    <span class="rot">Käännä puhelin vaakaan, niin kuva on isompi.</span>
+    <button id="mnu" aria-label="Valikko">☰</button>
+    <span class="sys"><span id="iq">Pisteet 0</span><span class="dot"> · </span><button id="hint">Vihje</button><span class="dot"> · </span><button id="save">Tallenna</button><span class="dot"> · </span><button id="load">Lataa</button><span class="dot"> · </span><button id="musiikki">Musiikki</button></span></div>
+</div>
+<script src="engine/core.js"></script>
+<script src="engine/gfx.js"></script>
+<script src="engine/walk.js"></script>
+<script src="engine/fx.js"></script>
+<script src="engine/actors.js"></script>
+<script src="engine/talk.js"></script>
+<script src="engine/music.js"></script>
+<script src="engine/page.js"></script>
+<script src="engine/input.js"></script>
+<script src="engine/touch.js"></script>
+<script src="engine/faces.js"></script>
+<script src="engine/dev.js"></script>
+<script src="engine/event.js"></script>
+<script src="engine/call.js"></script>
+<script src="engine/goals.js"></script>
+<script src="engine/match.js"></script>
+<script src="engine/stream.js"></script>
+<script src="engine/map.js"></script>
+<script src="engine/boot.js" data-games="demo"></script>
+</body>
+</html>
