@@ -53,6 +53,7 @@ Toisessa repossa: `tools/test.sh <juuri>` ja `node tools/flags.mjs <peli> <juuri
 | Puhelut | `engine/call.js` | `call`, `ring`, `callOnce` |
 | Tavoitteet | `engine/goals.js` | `defineGoals`, `goalsMissing`, `goalsDone`, `showGoals` |
 | Ilmeet | `engine/faces.js` | `PIXFACES["id:ilme"]` (valokuvat), `drawnFace(id, N)` (piirretty pää viidellä ilmeellä), `setMood(id, ilme)`; puuttuva ilme = neutraali |
+| Hahmot | `engine/character.js` | `defineCharacter(id, {name, color, body, tall, wide, item, whole})`, `makeActor(id, x, y)`, `GAME.player = playerOf(id)`: pää + väritetty vartalo + kävely + tunnusesine |
 | Ottelu | `engine/match.js` | `match(cfg)`: käsikirjoitettu tulos, erätauot, slotit, lepattava kiekko, rangaistuslaukaukset |
 | Striimi | `engine/stream.js` | `streamOn`, `streamOff`, `streamChat` |
 | Kartta | `engine/map.js` | `defineMap`, `openMap` |
