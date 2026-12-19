@@ -101,7 +101,10 @@ function loadGame() { const d = readSave(); if (!d?.data) return say("Tallennust
 
 // ---------------------------------------------------------------- silmukka
 let last = performance.now(), title = true, drawTitleFn = null;
+// Kuvavertailu (tools/shots.mjs): FIXED_T lukitsee ruudun ajan, jolloin animaatiot ovat samassa vaiheessa ja liike pysähtyy.
+let FIXED_T = null;
 function frame(t) {
+  if (FIXED_T !== null) t = FIXED_T;
   const dt = Math.min(t - last, 50) / 1000; last = t; HD_BOXES.length = 0;
   if (title) { drawTitleFn?.(t); return requestAnimationFrame(frame); }
   if (overlay) { fxBegin(t); overlay(t); fxEnd(t); return requestAnimationFrame(frame); }

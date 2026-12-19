@@ -17,7 +17,7 @@ try {
   await P.ev("engine.aloita()");
   for (const v of views) {
     try {
-      await P.ev(`(async () => { ${v.tee}; await new Promise((r) => setTimeout(r, 120)); })()`);
+      await P.ev(`(async () => { FIXED_T = 100000; ${v.tee}; CAM.snap = true; await new Promise((r) => setTimeout(r, 120)); })()`);
       const png = await P.ev("cv.toDataURL('image/png')"), file = `${base}/${v.nimi}.png`;
       if (accept) { writeFileSync(file, Buffer.from(png.split(",")[1], "base64")); continue; }
       if (!existsSync(file)) { bad.push(`${v.nimi} (ei hyväksyttyä kuvaa)`); writeFileSync(`${out}/${v.nimi}.png`, Buffer.from(png.split(",")[1], "base64")); continue; }
