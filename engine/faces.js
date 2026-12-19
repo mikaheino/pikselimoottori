@@ -10,6 +10,10 @@
 // Vertailukuvat olivat vain mallina; mitään valokuvaa ei ole tässä tiedostossa.
 
 const FACE_W = 100, FACE_H = 120, SS = 4;
+// Piirrettyjen päiden rekisteri ja ihon oletussävyt. Sisältö täydentää näitä (FACES.nimi = ..., drawnFace,
+// Object.assign(SKIN, {...})), mutta ei määrittele nimiä uudelleen (const FACES sisällössä olisi virhe).
+var FACES = typeof FACES !== "undefined" ? FACES : {};
+var SKIN = typeof SKIN !== "undefined" ? SKIN : { skin: "#f0bc94", skinL: "#fcd8b4", skinD: "#d08c68", skinDD: "#a86448", blush: "#e89c84", lip: "#b05a48", teeth: "#fcf8ec", mouth: "#4c1410" };
 const HEAD = { world: [40, 50], portrait: [64, 80] };   // world piirretään puoleen kokoon (2x kangas)
 
 // --- piirto ja pikselöinti -------------------------------------------------------
@@ -83,7 +87,27 @@ const faceCache = {};
 // setMood(id, ilme) asettaa, setMood(id) palauttaa neutraaliksi. say(teksti, id, { ilme }) ja "[ilme] teksti" (talk.js).
 const FACE_MOOD = {};
 const setMood = (id, mood = null) => { if (mood) FACE_MOOD[id] = mood; else delete FACE_MOOD[id]; };
-const moodName = (name) => { const m = FACE_MOOD[name]; return m && typeof PIXFACES !== "undefined" && PIXFACES[`${name}:${m}`] ? `${name}:${m}` : name; };
+const moodName = (name) => { const m = FACE_MOOD[name], k = `${name}:${m}`;
+  return m && ((typeof PIXFACES !== "undefined" && PIXFACES[k]) || FACES[k]) ? k : name; };
+// Piirretty pää ilmeineen: drawnFace(id, N) rekisteröi FACES[id] (npcFace) ja viisi ilmettä muuttamalla
+// kulmakarvoja ja suuta (kuten leikeanimaatiossa). N kuten NPCS-rivi: { skin, hair, hat, shades, beard, stache, ... }.
+const DRAWN_MOODS = {
+  iloinen: { brow: [[[26, 46], [42, 44]], [[58, 44], [74, 46]]], lip: [[34, 93], [50, 101], [66, 93]] },
+  vihainen: { brow: [[[26, 45], [42, 51]], [[58, 51], [74, 45]]], lip: [[38, 97], [50, 96], [62, 97]] },
+  yllattynyt: { brow: [[[26, 42], [42, 39]], [[58, 39], [74, 42]]], o: true },
+  huolestunut: { brow: [[[26, 49], [42, 43]], [[58, 43], [74, 49]]], lip: [[36, 99], [50, 95], [64, 99]] },
+};
+function drawnFace(id, N) {
+  const base = npcFace(N); FACES[id] = base;
+  for (const [mood, D] of Object.entries(DRAWN_MOODS)) {
+    let b = 0; const shapes = base.shapes.flatMap((s) => {
+      if (s.c === "brow" && s.l) return [{ ...s, l: D.brow[b++ % 2] }];
+      if (s.c === "lip" && s.on === "still") return D.o ? [{ e: [50, 98, 5, 6.5], c: "mouth", on: "still" }] : [{ ...s, l: D.lip }];
+      return [s]; });
+    FACES[`${id}:${mood}`] = { ...base, shapes };
+  }
+  return base;
+}
 function faceImg(name, size = "world", v = {}) {
   name = moodName(name);
   const P = typeof PIXFACES !== "undefined" && PIXFACES[name]?.[size];

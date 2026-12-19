@@ -4,7 +4,19 @@ window.faceOne = async (src, sizes, colors, adj, skinTarget, C_TOL, useBg, cut =
   const url = (p) => "/" + encodeURIComponent(p).replace(/%2F/g, "/");
   const im = new Image(); im.src = url(cut ?? src); await im.decode();   // irrotettu kuva: sama koko ja paikka, tausta läpinäkyvä
   const faces = await new FaceDetector({ fastMode: false, maxDetectedFaces: 5 }).detect(im);
-  if (!faces.length) return { err: "ei kasvoja" };
+  // Ei ihmiskasvoja (maskotti, piirroshahmo): pää paikannetaan irrotetun kohteen yläosasta. Pää = kohteen leveyden
+  // kokoinen neliö ylhäältä; silmät 45 %:n korkeudella. Toimii vain irrotetulla kuvalla (tausta läpinäkyvä).
+  if (!faces.length) {
+    if (!cut) return { err: "ei kasvoja" };
+    const t0 = document.createElement("canvas"); t0.width = im.naturalWidth; t0.height = im.naturalHeight; const tx = t0.getContext("2d"); tx.drawImage(im, 0, 0);
+    const a0 = tx.getImageData(0, 0, t0.width, t0.height).data; let x0 = 1e9, x1 = -1, y0 = 1e9;
+    for (let y = 0; y < t0.height; y += 2) for (let x = 0; x < t0.width; x += 2) if (a0[(y * t0.width + x) * 4 + 3] > 128) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; }
+    if (x1 < 0) return { err: "ei kasvoja eikä kohdetta" };
+    // pään leveys: kohteen ylimmän 30 %:n leveys (hartiat eivät levennä päätä)
+    let hx0 = 1e9, hx1 = -1; const hy = y0 + (x1 - x0) * .45;
+    for (let y = y0; y < hy; y += 2) for (let x = x0; x <= x1; x += 2) if (a0[(y * t0.width + x) * 4 + 3] > 128) { if (x < hx0) hx0 = x; if (x > hx1) hx1 = x; }
+    const hw = Math.max(20, hx1 - hx0); faces.push({ boundingBox: { x: hx0, y: y0, width: hw, height: hw * 1.1 }, landmarks: [] });
+  }
   const F = faces.sort((a, b) => b.boundingBox.width * b.boundingBox.height - a.boundingBox.width * a.boundingBox.height)[0];
   const mean = (pts) => pts.reduce((a, p) => [a[0] + p.x / pts.length, a[1] + p.y / pts.length], [0, 0]);
   const L = (t) => F.landmarks?.filter((m) => m.type === t) ?? [];

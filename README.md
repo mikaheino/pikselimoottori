@@ -52,7 +52,7 @@ Toisessa repossa: `tools/test.sh <juuri>` ja `node tools/flags.mjs <peli> <juuri
 | Puhe ja skriptit | `engine/talk.js` | `say` (myös `{ ilme }` ja `"[ilme] teksti"`), `script`, `choose`, `dialog`, `definePoints`, `iq`, `defineHints` |
 | Puhelut | `engine/call.js` | `call`, `ring`, `callOnce` |
 | Tavoitteet | `engine/goals.js` | `defineGoals`, `goalsMissing`, `goalsDone`, `showGoals` |
-| Ilmeet | `engine/faces.js` | `PIXFACES["id:ilme"]`, `setMood(id, ilme)`, `moodName`; puuttuva ilme = neutraali |
+| Ilmeet | `engine/faces.js` | `PIXFACES["id:ilme"]` (valokuvat), `drawnFace(id, N)` (piirretty pää viidellä ilmeellä), `setMood(id, ilme)`; puuttuva ilme = neutraali |
 | Ottelu | `engine/match.js` | `match(cfg)`: käsikirjoitettu tulos, erätauot, slotit, lepattava kiekko, rangaistuslaukaukset |
 | Striimi | `engine/stream.js` | `streamOn`, `streamOff`, `streamChat` |
 | Kartta | `engine/map.js` | `defineMap`, `openMap` |
