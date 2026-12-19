@@ -80,6 +80,8 @@ $("tallenna").onclick = async () => { $("viesti").textContent = "Tallennetaan...
 $("generoi").onclick = async () => { $("viesti").textContent = "Tallennetaan ja generoidaan..."; await save();
   const r = await fetch("/api/generoi", { method: "POST" }).then((r) => r.json()); $("viesti").textContent = r.out || (r.code ? "Virhe" : "Valmis"); };
 load();
+// Palvelin käynnistettiin uudelleen tai kasvokirjasto muuttui: vanhat esikatselut ovat vanhentuneita, ladataan sivu uudelleen.
+setInterval(async () => { try { const v = (await fetch("/api/tila").then((r) => r.json())).versio; if (S && v !== S.versio) location.reload(); } catch { /* palvelin käynnistyy */ } }, 4000);
 </script>
 </body>
 </html>

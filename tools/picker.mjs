@@ -35,6 +35,7 @@ const P = await open("valitsin", { root: imgDir, page: "__tyhja", args: ["--enab
 const LIB = readFileSync(new URL("./facelib.js", import.meta.url), "utf8"), LIBV = createHash("sha1").update(LIB).digest("hex").slice(0, 8);   // esikatselut uusiutuvat, kun kirjasto muuttuu
 await P.ev(LIB);
 let chain = Promise.resolve();
+const STARTED = Date.now().toString(36);   // sivu lataa itsensä uudelleen, jos palvelin tai kasvokirjasto vaihtui
 const keyOf = (f, tv) => { const s = statSync(join(imgDir, f)); return createHash("sha1").update(`${LIBV}|${f}|${s.size}|${s.mtimeMs}|${tv}`).digest("hex").slice(0, 16); };
 function preview(f, tv) {
   const k = keyOf(f, tv), p = join(cacheDir, k + ".json");
@@ -53,7 +54,7 @@ createServer(async (req, res) => {
   const u = new URL(req.url, "http://x"), path = u.pathname;
   try {
     if (path === "/") return send(res, 200, readFileSync(new URL("./picker.html", import.meta.url), "utf8"), "text/html; charset=utf-8");
-    if (path === "/api/tila") { const cfg = readCfg(); return send(res, 200, { moods: MOODS, people: people(), valinnat: cfg.henkilot ?? {} }); }
+    if (path === "/api/tila") { const cfg = readCfg(); return send(res, 200, { moods: MOODS, people: people(), valinnat: cfg.henkilot ?? {}, versio: LIBV + ":" + STARTED }); }
     if (path === "/api/esikatselu") { const f = safeName(u.searchParams.get("f")); if (!f) return send(res, 404, { err: "ei kuvaa" }); return send(res, 200, await preview(f, u.searchParams.get("t") === "1")); }
     if (path.startsWith("/kuva/")) { const f = safeName(decodeURIComponent(path.slice(6))); if (!f) return send(res, 404, "ei"); return send(res, 200, readFileSync(join(imgDir, f)), TYPES[extname(f).toLowerCase()] ?? "application/octet-stream"); }
     if (path === "/api/tallenna" && req.method === "POST") {
