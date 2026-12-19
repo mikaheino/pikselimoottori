@@ -56,7 +56,8 @@ Toisessa repossa: `tools/test.sh <juuri>` ja `node tools/flags.mjs <peli> <juuri
 | Hahmot | `engine/character.js` | `defineCharacter(id, {name, color, body, tall, wide, item, whole})`, `makeActor(id, x, y)`, `GAME.player = playerOf(id)`: pää + väritetty vartalo + kävely + tunnusesine |
 | Ottelu | `engine/match.js` | `match(cfg)`: käsikirjoitettu tulos, erätauot, slotit, lepattava kiekko, rangaistuslaukaukset |
 | Striimi | `engine/stream.js` | `streamOn`, `streamOff`, `streamChat` |
-| Kartta | `engine/map.js` | `defineMap`, `openMap` |
+| Kartta | `engine/map.js` | `defineMap` (`fast: true` = pikamatka vain käytyihin paikkoihin, `st.visited`), `openMap` |
+| Syvyys | `engine/walk.js`, `engine/actors.js` | huoneen `scale: [y0, y1, pieni, iso]` skaalaa pelaajan, hahmot ja `follow`-klikkausalueet; kävelyalue saa olla perspektiivimonikulmio |
 | Musiikki | `engine/music.js` | `defineTheme`, `music`; `GAME.roomMusic` taulukko tai funktio |
 | Efektit | `engine/fx.js` | `transition`, `goFx`, `shake`, `flash`, `closeUp`, `room.light`, `extras` |
 | Tapahtuma | `engine/event.js` | `eventCard`, kalenterikutsu (.ics, Google, Outlook) |

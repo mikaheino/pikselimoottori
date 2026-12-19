@@ -1,6 +1,7 @@
 // Pikselimoottori -- matkakartta: paikkojen välinen siirtyminen yhdellä klikkauksella.
 "use strict";
-// defineMap(id, { title, draw(t), places: [{ id, label, x, y, room, at: [x, y], open: () => bool }] })
+// defineMap(id, { title, draw(t), fast, places: [{ id, label, x, y, room, at: [x, y], open: () => bool }] })
+//   fast: true = pikamatka: kartalla näkyvät vain paikat, joissa pelaaja on jo käynyt (st.visited, go() kirjaa).
 //   room = kohdehuone (oletus id), at = pelaajan paikka perillä, open = näkyykö paikka kartalla (oletus aina).
 // openMap(id) avaa kartan; klikkaus paikkaan vie sinne, klikkaus muualle sulkee. Palauttaa valitun paikan tai null.
 const MAPS = {};
@@ -8,7 +9,7 @@ let MAP_OPEN = null;   // avoin kartta: { places, pick } (testirajapinta valitse
 const defineMap = (id, def) => (MAPS[id] = def);
 async function openMap(id) {
   const M = MAPS[id]; if (!M) return null;
-  const vis = () => M.places.filter((p) => p.open?.() ?? true);
+  const vis = () => M.places.filter((p) => (p.open?.() ?? true) && (!M.fast || st.visited?.[p.room ?? p.id]));
   let hover = null;
   pushOverlay((t) => {
     if (M.draw) M.draw(t); else { vgrad(0, 0, W, H, ["#1c2c4c", "#2c4c6c", "#3c6c7c"]); }

@@ -29,7 +29,9 @@ function actorsStep(s, dt) {
         } }
     } else A.moving = false;
   }
-  for (const p of s?.spots ?? []) if (p.follow) { p.x = Math.round(p.follow.x - p.w / 2); p.y = Math.round(p.follow.y - p.h); }
+  // Klikkausalue seuraa hahmoa ja pienenee syvyyden mukaan (room.scale): w ja h ovat lähimmän koon mitat.
+  for (const p of s?.spots ?? []) if (p.follow) { p.w0 ??= p.w; p.h0 ??= p.h; const k = depth(p.follow.y);
+    p.w = k === 1 ? p.w0 : Math.max(6, Math.round(p.w0 * k)); p.h = k === 1 ? p.h0 : Math.max(8, Math.round(p.h0 * k)); p.x = Math.round(p.follow.x - p.w / 2); p.y = Math.round(p.follow.y - p.h); }
 }
 function walkActor(A, x, y = A.y, speed = 1.1) {
   if (WALKTEST === false && TEST) { A.x = x; A.y = y; return Promise.resolve(); }

@@ -33,6 +33,15 @@ test("findPath: suora reitti avoimella lattialla", () => {
 test("findPath: kiertää esteen (kaksi aluetta, kapea käytävä)", () => {
   E(`ROOMS.u = { walk: [[[0, 100], [140, 100], [140, 136], [0, 136]], [[140, 126], [180, 126], [180, 136], [140, 136]], [[180, 100], [320, 100], [320, 136], [180, 136]]], spots: [] }; st.scene = "u";`);
   const p = E("findPath(20, 105, 300, 105)"); ok(p.length >= 2, "ei kiertoa"); ok(p.some(([, y]) => y >= 125), "reitti ei käy käytävässä"); });
+test("depth: syvä lattia skaalaa ja reitti kulkee perspektiivimonikulmiossa", () => {
+  E(`ROOMS.d = { scale: [60, 136, 0.3, 1], walk: [[[140, 60], [180, 60], [320, 136], [0, 136]]], spots: [] }; st.scene = "d";`);
+  ok(Math.abs(E("depth(60)") - 0.3) < 1e-9 && Math.abs(E("depth(136)") - 1) < 1e-9, "skaala"); ok(E("depth(98)") > 0.6 && E("depth(98)") < 0.7, "välissä");
+  const p = E("findPath(20, 130, 160, 64)"); ok(p.length >= 1, "ei reittiä syvyyteen"); ok(p.at(-1)[1] < 70, "ei perillä"); });
+test("follow-alue pienenee syvyydessä, pikamatka näyttää vain käydyt", () => {
+  E(`ROOMS.f = { scale: [60, 136, 0.5, 1], walk: [[[0, 60], [320, 60], [320, 136], [0, 136]]], actors: [], spots: [{ name: "k", follow: { x: 100, y: 60 }, w: 20, h: 40 }] }; st.scene = "f"; actorsStep(ROOMS.f, 0);`);
+  eq(E("[ROOMS.f.spots[0].w, ROOMS.f.spots[0].h]"), [10, 20]);
+  E(`st.visited = { f: true }; defineMap("pm", { fast: true, places: [{ id: "f" }, { id: "x" }] });`);
+  eq(E(`MAPS.pm.places.filter((p) => (p.open?.() ?? true) && (!MAPS.pm.fast || st.visited?.[p.room ?? p.id])).map((p) => p.id)`), ["f"]); });
 test("roomVariant: huoneen variantti", () => { E(`ROOMS.v = { variant: () => st.flags.yo ? "yo" : "paiva", spots: [] }; st.flags.yo = true;`); eq(E('roomVariant("v")'), "yo"); eq(E('roomVariant("t")'), ""); });
 test("give once: nouto vain kerran", () => {
   E(`ITEMS.k = { name: "kolikko" }; st.inv = []; give("k", { once: "k1" }); take("k"); give("k", { once: "k1" });`);

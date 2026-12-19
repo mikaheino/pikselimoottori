@@ -127,6 +127,6 @@ function showPoints() {
 }
 // Uusi ruutu aukeaa siirtymällä (fx: "iris" | "fade" | "box" | false; oletus room.enterFx tai GAME.enterFx),
 // paitsi saman vierivän rivin sisällä. goFx() sulkee ensin vanhan ruudun.
-function go(scene, x, keep, y, fx) { if (typeof OUT !== "undefined") OUT.on = false; if (stripOf(scene) !== stripOf(st.scene)) CAM.snap = true;
+function go(scene, x, keep, y, fx) { (st.visited ??= {})[scene] = true; if (typeof OUT !== "undefined") OUT.on = false; if (stripOf(scene) !== stripOf(st.scene)) CAM.snap = true;
   const kind = fx ?? ROOMS[scene]?.enterFx ?? GAME.enterFx, cut = st.scene !== scene && (!stripOf(scene) || stripOf(scene) !== stripOf(st.scene));
   if (FX.tr?.hold || (cut && kind && !overlay)) { FX.tr = null; if (kind) setTimeout(() => transition(kind, "in"), 0); } music(GAME.roomMusic?.[scene]); if (st.scene !== scene) logLine(`== ${ROOMS[scene]?.title ?? scene}`); st.scene = scene; const r0 = ROOMS[scene]; place(x, y ?? r0?.start ?? 126); if (r0?.enter) r0.enter(); if (!keep) setSentence(); }
