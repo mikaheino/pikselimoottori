@@ -55,4 +55,7 @@ function makeActor(id, x, y, extra = {}) {
   return { id, x, y, color: C?.color, h: C?.h, ...extra,
     draw(t, talking) { drawCharacter(id, this.x, this.y, t, { frame: this.moving ? Math.floor(t / 140) : 0, dir: this.dir ?? 1, talking }); } };
 }
-const playerOf = (id) => (x, y, dir, frame, s, sc, back) => drawCharacter(id, x, y, performance.now(), { frame, dir, talking: speaking === id, back });
+// Pelaaja: moottori antaa syvyyskertoimen sc (engine/walk.js depth), hahmo skaalataan jalkojen ympäri.
+const playerOf = (id) => (x, y, dir, frame, s, sc = 1, back) => {
+  g.save(); g.translate(x, y); g.scale(sc, sc); g.translate(-x, -y);
+  drawCharacter(id, x, y, performance.now(), { frame, dir, talking: speaking === id, back }); g.restore(); };

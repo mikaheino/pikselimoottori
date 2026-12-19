@@ -42,6 +42,9 @@ test("follow-alue pienenee syvyydessä, pikamatka näyttää vain käydyt", () =
   eq(E("[ROOMS.f.spots[0].w, ROOMS.f.spots[0].h]"), [10, 20]);
   E(`st.visited = { f: true }; defineMap("pm", { fast: true, places: [{ id: "f" }, { id: "x" }] });`);
   eq(E(`MAPS.pm.places.filter((p) => (p.open?.() ?? true) && (!MAPS.pm.fast || st.visited?.[p.room ?? p.id])).map((p) => p.id)`), ["f"]); });
+test("playerOf: pelaaja skaalautuu syvyyskertoimella", () => {
+  eq(E(`(() => { defineCharacter("ut", { face: "x" }); const m = [], G = g; g = new Proxy({}, { get: (o, k) => k === "scale" ? (a) => m.push(a) : () => {}, set: () => true });
+    try { playerOf("ut")(100, 120, 1, 0, null, 0.4, true); } catch {} g = G; return m.includes(0.4); })()`), true, "sc ei käytössä"); });
 test("roomVariant: huoneen variantti", () => { E(`ROOMS.v = { variant: () => st.flags.yo ? "yo" : "paiva", spots: [] }; st.flags.yo = true;`); eq(E('roomVariant("v")'), "yo"); eq(E('roomVariant("t")'), ""); });
 test("give once: nouto vain kerran", () => {
   E(`ITEMS.k = { name: "kolikko" }; st.inv = []; give("k", { once: "k1" }); take("k"); give("k", { once: "k1" });`);
